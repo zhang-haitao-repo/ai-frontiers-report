@@ -1,6 +1,7 @@
 """把某日报告导出为 MD / HTML / PDF，按 年/月/日期 分类存入 doc/。"""
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -172,6 +173,35 @@ def build_pdf(report, font_path, out_path):
     pdf.output(str(out_path))
 
 
+# 按论文内容主题分类，命中即归类（顺序即优先级）
+TOPIC_RULES = [
+    ("记忆与学习", ["memory", "记忆", "learn", "学习", "reinforcement", "强化", "experience", "经验", "continual"]),
+    ("多智能体协作", ["multi-agent", "多智能体", "collaborat", "协作", "communication", "通信", "team", "团队"]),
+    ("工具与执行", ["tool", "工具", "api", "agentic phone", "手机", "device", "端侧", "computer use", "execution", "执行", "workflow"]),
+    ("感知与多模态", ["perception", "感知", "vision", "视觉", "3d", "geometric", "几何", "multimodal", "多模态", "image", "图像"]),
+    ("规划与推理", ["planning", "规划", "reasoning", "推理", "think", "思考", "search", "搜索", "decision", "决策"]),
+    ("评测与基准", ["benchmark", "评测", "evaluation", "评估", "safety", "安全", "reproduc", "可复现"]),
+]
+
+
+def classify_topic(item):
+    text = " ".join([
+        item.get("title", ""),
+        " ".join(item.get("tags") or []),
+        item.get("oneline", ""),
+        (item.get("abstract") or "")[:400],
+    ]).lower()
+    for category, keywords in TOPIC_RULES:
+        if any(kw in text for kw in keywords):
+            return category
+    return "综合前沿"
+
+
+def slugify(title, max_words=7):
+    words = re.findall(r"[a-zA-Z0-9]+", title.lower())
+    return "-".join(words[:max_words]) or "report"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("date", help="报告日期 YYYY-MM-DD")
@@ -181,13 +211,21 @@ def main():
         raise SystemExit("找不到报告: " + args.date)
     cfg = storage.load_settings().get("export", {})
     doc_root = ROOT / cfg.get("doc_dir", "doc")
-    target = doc_root / args.date[:4] / args.date[5:7] / args.date
-    target.mkdir(parents=True, exist_ok=True)
-    (target / "report.md").write_text(build_md(report), encoding="utf-8")
-    (target / "report.html").write_text(build_html(report), encoding="utf-8")
+    month = args.date[:7]
     font_path = cfg.get("font", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf")
-    build_pdf(report, font_path, target / "report.pdf")
-    print("导出完成:", target)
+    for item in report.get("items", []):
+        category = classify_topic(item)
+        base = slugify(item.get("title", ""))
+        filename = "%s-%s" % (args.date, base)
+        target = doc_root / category / month
+        target.mkdir(parents=True, exist_ok=True)
+        single = dict(report)
+        single["items"] = [item]
+        single["summary"] = item.get("oneline", report.get("summary", ""))
+        (target / (filename + ".md")).write_text(build_md(single), encoding="utf-8")
+        (target / (filename + ".html")).write_text(build_html(single), encoding="utf-8")
+        build_pdf(single, font_path, target / (filename + ".pdf"))
+        print("导出:", target / filename)
 
 
 if __name__ == "__main__":

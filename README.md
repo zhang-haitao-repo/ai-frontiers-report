@@ -11,7 +11,8 @@ backend/                     Python 标准库 HTTP API + 静态文件托管
 frontend/                    纯 HTML/CSS/JS 阅读界面
 scripts/                     自动化：arXiv 抓取 + 解析生成 + 每日入口
 data/                        每日报告 JSON（按日期命名，纳入版本管理）
-deploy/                      部署脚本模板（Funnel / cron）
+doc/<内容主题>/<YYYY-MM>/    三格式导出：MD / HTML / PDF，文件名带论文标题关键词
+deploy/                      部署脚本模板（Funnel / cron / systemd）
 ```
 
 ## 快速开始
