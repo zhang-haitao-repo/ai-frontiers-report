@@ -1,0 +1,13 @@
+[Unit]
+Description=AI Frontiers Report Backend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/git-repo/ai-frontiers-report
+ExecStart=/usr/bin/python3 %h/git-repo/ai-frontiers-report/backend/server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
