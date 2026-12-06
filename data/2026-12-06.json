@@ -32,7 +32,16 @@
         "经验学习",
         "智能体记忆",
         "强化学习"
-      ]
+      ],
+      "scores": {
+        "importance": 4,
+        "practicality": 3,
+        "readability": 4,
+        "reproducibility": 3,
+        "impact": 4,
+        "timeliness": 5,
+        "total": 23
+      }
     },
     {
       "id": "paper-2612.06322v1",
@@ -64,7 +73,16 @@
         "智能体",
         "几何感知",
         "3D视觉"
-      ]
+      ],
+      "scores": {
+        "importance": 4,
+        "practicality": 4,
+        "readability": 4,
+        "reproducibility": 3,
+        "impact": 4,
+        "timeliness": 5,
+        "total": 24
+      }
     },
     {
       "id": "paper-2612.06285v1",
@@ -96,7 +114,16 @@
         "端侧智能体",
         "API优先",
         "手机自动化"
-      ]
+      ],
+      "scores": {
+        "importance": 3,
+        "practicality": 3,
+        "readability": 4,
+        "reproducibility": 3,
+        "impact": 4,
+        "timeliness": 5,
+        "total": 22
+      }
     }
   ]
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Frontiers Report · Agent 研究报告</title>
+<title>AI Frontiers Report · Agent 研究前沿</title>
 <script>
   // Funnel 子路径必须以斜杠结尾，否则相对资源会解析到根域名而 404。
   if (!location.pathname.endsWith('/')) {
@@ -13,57 +13,37 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<header class="site-header">
-  <div class="brand">
-    <span class="brand-mark">AF</span>
-    <div>
-      <h1>AI Frontiers Report</h1>
-      <p>Agent 领域每日深度解析 · 用通俗中文读懂前沿</p>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AF</span>
+      <div class="brand-text">
+        <strong>AI FRONTIERS</strong>
+        <span>Agent 研究前沿 · 每日深度解析</span>
+      </div>
     </div>
-  </div>
-  <div class="header-actions">
-    <input id="search" type="search" placeholder="搜索标题、摘要、标签…" autocomplete="off">
-    <button id="theme-toggle" title="切换明暗主题" aria-label="切换主题">◐</button>
-  </div>
-</header>
-
-<section class="hero">
-  <div class="hero-meta">
-    <span id="hero-date"></span>
-    <span id="hero-count"></span>
-  </div>
-  <p class="hero-summary" id="hero-summary">正在加载今日导读…</p>
-</section>
-
-<nav class="filters">
-  <div class="filter-row"><span class="filter-label">类型</span><div class="filter-group" id="type-filters"></div></div>
-  <div class="filter-row"><span class="filter-label">主题</span><div class="filter-group" id="topic-filters"></div></div>
-</nav>
-
-<main class="layout">
-  <section class="feed" id="feed"></section>
-  <aside class="sidebar">
-    <div class="side-card">
-      <h3>每日归档</h3>
-      <div id="archive" class="archive-list"></div>
+    <div class="topbar-actions">
+      <input id="search" type="search" placeholder="搜索论文、标签…" autocomplete="off">
+      <button id="theme-toggle" title="切换明暗主题" aria-label="切换主题">◐</button>
     </div>
-    <div class="side-card">
-      <h3>我的收藏 <span id="bookmark-count" class="count"></span></h3>
-      <div id="bookmarks" class="bookmark-list"></div>
-    </div>
-    <div class="side-card about">
-      <h3>关于本站</h3>
-      <p>每天自动抓取 Agent 领域有影响力的大论文与文章，用通俗中文做 500 字以上的深度拆解，帮助读者系统学习 AI 知识。</p>
-      <p class="muted">内容由自动化脚本生成，管理员可通过配置控制选题方向。</p>
-    </div>
-  </aside>
-</main>
+  </header>
 
-<footer class="site-footer">
-  <span>AI Frontiers Report</span>
-  <span class="muted">深度解析 · 中文 · 每日更新</span>
-</footer>
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-view="today"><span class="tab-num">01</span>今日</button>
+    <button class="tab" data-view="leaderboard"><span class="tab-num">02</span>排行</button>
+    <button class="tab" data-view="categories"><span class="tab-num">03</span>分类</button>
+    <button class="tab" data-view="stats"><span class="tab-num">04</span>统计</button>
+  </nav>
 
+  <main id="main" class="main-area">
+    <div class="loading">正在加载研究数据…</div>
+  </main>
+
+  <footer class="site-footer">
+    <span>AI Frontiers Report</span>
+    <span class="muted">深度解析 · 中文 · 每日更新 · 6 维评分</span>
+  </footer>
+</div>
 <script src="./app.js"></script>
 </body>
 </html>

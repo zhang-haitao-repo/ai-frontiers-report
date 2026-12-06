@@ -43,6 +43,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(storage.list_reports())
         if path == "/api/topics":
             return self._json(storage.get_topics())
+        if path == "/api/catalog":
+            return self._json(storage.all_items())
+        if path == "/api/leaderboard":
+            query = parse_qs(parsed.query)
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+            except ValueError:
+                limit = 100
+            return self._json(storage.leaderboard(
+                sort=query.get("sort", ["total"])[0],
+                period=query.get("period", ["all"])[0],
+                limit=limit,
+            ))
+        if path == "/api/categories":
+            return self._json(storage.categories())
+        if path == "/api/category":
+            return self._json(storage.category_items(parse_qs(parsed.query).get("name", [""])[0]))
+        if path == "/api/stats":
+            return self._json(storage.stats())
         if path.startswith("/api/report"):
             parts = path.split("/")
             candidate = parts[2] if len(parts) > 2 else ""
