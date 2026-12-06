@@ -1,0 +1,19 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8001
+  },
+  "paths": {
+    "data_dir": "data",
+    "frontend_dir": "frontend"
+  },
+  "codebuddy_cli": "/home/zht/.local/bin/codebuddy",
+  "funnel": {
+    "cli": "/vol1/@appcenter/tailscale/bin/tailscale",
+    "socket": "/vol1/@appdata/tailscale/tailscaled.sock",
+    "mount_path": "/agent-report"
+  },
+  "cron": {
+    "schedule": "0 8 * * *"
+  }
+}

@@ -1,0 +1,53 @@
+"""每日入口：抓取 arXiv → 生成深度解析 → 写入 data/ 并更新索引。"""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import storage
+import arxiv_fetch
+import report_generator
+
+
+def build_summary(items, topics):
+    if not items:
+        return "今日没有符合条件的 Agent 论文，请检查选题配置或稍后重试。"
+    names = "、".join(item["title"][:18] for item in items[:2])
+    areas = "、".join((topics.get("focus_areas") or ["Agent 研究"])[:3])
+    return "今日精选 %d 篇 Agent 领域论文（%s），聚焦 %s。以下为通俗中文深度拆解。" % (len(items), names, areas)
+
+
+def main():
+    topics = storage.get_topics()
+    if not topics.get("enabled", True):
+        print("选题配置已禁用，跳过本次更新。")
+        return
+    today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    papers = arxiv_fetch.fetch(topics)
+    print("抓到 %d 篇候选论文" % len(papers))
+    items = []
+    for paper in papers:
+        try:
+            items.append(report_generator.generate(paper, topics))
+            print("已解析:", paper["title"][:60], flush=True)
+        except Exception as exc:
+            print("解析失败:", paper["id"], str(exc)[:200], flush=True)
+    report = {"date": today, "summary": build_summary(items, topics), "items": items}
+    out_path = storage.data_dir() / (today + ".json")
+    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    index = storage.load_index()
+    dates = index.get("dates", [])
+    if today not in dates:
+        dates.insert(0, today)
+    index["dates"] = dates[:180]
+    (storage.data_dir() / "index.json").write_text(
+        json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print("报告已写入:", out_path)
+
+
+if __name__ == "__main__":
+    main()

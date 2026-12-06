@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "description": "管理员在此控制每日选题方向。修改后下一次自动更新生效。",
+  "enabled": true,
+  "sources": {
+    "arxiv": true,
+    "blogs": false,
+    "forums": false
+  },
+  "arxiv": {
+    "categories": ["cs.AI", "cs.CL", "cs.LG", "cs.MA"],
+    "keywords": [
+      "agent",
+      "multi-agent",
+      "tool use",
+      "tool-use",
+      "planning",
+      "memory",
+      "reasoning",
+      "retrieval augmented",
+      "RAG",
+      "workflow",
+      "computer use"
+    ],
+    "exclude_keywords": ["survey", "position paper", "editorial"],
+    "max_papers_per_day": 3,
+    "sort_by": "submittedDate"
+  },
+  "focus_areas": [
+    "Agent 规划与推理",
+    "工具调用与执行",
+    "记忆与上下文管理",
+    "多智能体协作",
+    "评测与基准"
+  ],
+  "language": "zh-CN",
+  "depth": "500 字以上深度拆解，使用通用词汇，确保普通读者能轻易看懂"
+}
