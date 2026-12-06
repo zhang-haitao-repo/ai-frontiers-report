@@ -8,8 +8,18 @@ SOCK="${TAILSCALE_SOCKET:-/vol1/@appdata/tailscale/tailscaled.sock}"
 MOUNT="${FUNNEL_PATH:-/agent-report}"
 PORT="${REPORT_PORT:-8001}"
 
-SUDO=""
-if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
-
-$SUDO "$CLI" --socket="$SOCK" funnel --https=443 --set-path="$MOUNT" "127.0.0.1:$PORT"
+if [ "$(id -u)" -eq 0 ]; then
+  "$CLI" --socket="$SOCK" funnel --https=443 --set-path="$MOUNT" "127.0.0.1:$PORT"
+else
+  if ! "$CLI" --socket="$SOCK" funnel --https=443 --set-path="$MOUNT" "127.0.0.1:$PORT" 2>/tmp/aifr-funnel.err; then
+    echo "需要 root 权限。二选一："
+    echo "  1) 设置 operator（之后免 sudo）："
+    echo "       sudo $CLI --socket=$SOCK set --operator=$(whoami)"
+    echo "  2) 直接手动挂载："
+    echo "       sudo $CLI --socket=$SOCK funnel --https=443 --set-path=$MOUNT 127.0.0.1:$PORT"
+    echo "然后重新运行本脚本。"
+    cat /tmp/aifr-funnel.err
+    exit 1
+  fi
+fi
 "$CLI" --socket="$SOCK" funnel status
