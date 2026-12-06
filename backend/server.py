@@ -62,6 +62,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(storage.category_items(parse_qs(parsed.query).get("name", [""])[0]))
         if path == "/api/stats":
             return self._json(storage.stats())
+        if path == "/api/special-reports":
+            return self._json(storage.special_reports())
         if path.startswith("/api/report"):
             parts = path.split("/")
             candidate = parts[2] if len(parts) > 2 else ""

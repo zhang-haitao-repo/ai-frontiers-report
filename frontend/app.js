@@ -376,11 +376,51 @@ async function renderStats() {
     </div>`;
 }
 
+async function renderSpecials() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">加载专题报告…</div>';
+  let reports;
+  try {
+    reports = await api('special-reports');
+  } catch (e) {
+    main.innerHTML = '<div class="empty">专题数据加载失败。</div>';
+    return;
+  }
+  main.innerHTML = `
+    <section class="hero">
+      <div class="hero-head">
+        <h2 class="hero-title">专题报告</h2>
+        <div class="hero-meta"><span class="pill">每月一个主题 · 系统性深挖</span><span class="pill">${reports.length} 个专题</span></div>
+      </div>
+      <p class="hero-summary">日报帮你跟进最新论文，专题帮你看透一个方向。每月聚焦一个主题，把来龙去脉、方法图谱、关键论文和落地实践一次讲清。</p>
+    </section>
+    <div class="feed" style="margin-top:18px">${reports.length ? reports.map((r) => `
+      <article class="card">
+        <div class="card-head">
+          <div class="card-top">
+            <span class="badge paper">专题</span>
+            <span class="pill">${esc(r.month)}</span>
+            <span class="pill">${esc(r.status || '进行中')}</span>
+          </div>
+          <h2>${esc(r.title)}</h2>
+          <p class="oneline">${esc(r.summary)}</p>
+          <div class="tags">${(r.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+        </div>
+        <div class="detail">
+          <div class="section"><h4>为什么重要</h4><p>${esc(r.why || '')}</p></div>
+          <div class="section"><h4>报告大纲</h4><ul>${(r.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          ${(r.related_papers || []).length ? `<div class="section"><h4>关联论文</h4><p class="muted">${r.related_papers.length} 篇日报论文已汇入本专题</p></div>` : ''}
+        </div>
+      </article>`).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>`;
+  bindCards(main);
+}
+
 function refreshCurrentView() {
   if (state.view === 'today') renderToday();
   else if (state.view === 'leaderboard') renderLeaderboard();
   else if (state.view === 'categories') renderCategories();
-  else renderStats();
+  else if (state.view === 'stats') renderStats();
+  else if (state.view === 'specials') renderSpecials();
 }
 
 async function selectDate(date) {

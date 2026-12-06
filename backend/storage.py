@@ -146,3 +146,9 @@ def stats():
         "top_tags": [{"name": name, "count": count} for name, count in tag_counts.most_common(12)],
         "trend": list(reversed(trend)),
     }
+
+
+def special_reports():
+    """专题报告列表（按月深挖一个主题的产出）。"""
+    return _load_json(data_dir() / "special-reports.json", {"reports": []}).get("reports", [])
+
