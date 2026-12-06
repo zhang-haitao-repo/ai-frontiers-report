@@ -1,0 +1,194 @@
+"""把某日报告导出为 MD / HTML / PDF，按 年/月/日期 分类存入 doc/。"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+import storage
+
+DIM_LABELS = {
+    "importance": "重要性",
+    "practicality": "实用性",
+    "readability": "可读性",
+    "reproducibility": "可复现性",
+    "impact": "影响力",
+    "timeliness": "时效性",
+}
+
+
+def build_md(report):
+    lines = ["# AI Frontiers Report · " + report.get("date", ""), ""]
+    lines.append("> " + report.get("summary", ""))
+    lines.append("")
+    lines.append("| 维度 | 满分 |")
+    lines.append("|---|---|")
+    for key, label in DIM_LABELS.items():
+        lines.append("| %s | 5 |" % label)
+    lines.append("| 总分 | 30 |")
+    lines.append("")
+    for idx, item in enumerate(report.get("items", []), 1):
+        scores = item.get("scores") or {}
+        lines.append("## %d. %s" % (idx, item.get("title", "")))
+        lines.append("")
+        lines.append("| " + " | ".join(DIM_LABELS.values()) + " | 总分 |")
+        lines.append("|" + "---|" * (len(DIM_LABELS) + 1))
+        lines.append("| " + " | ".join(str(scores.get(k, 0)) for k in DIM_LABELS) + " | **%s/30** |" % scores.get("total", 0))
+        lines.append("")
+        lines.append("**一句话**：" + item.get("oneline", ""))
+        lines.append("")
+        for heading, key in [("背景", "background"), ("核心方法", "method")]:
+            lines.append("### " + heading)
+            lines.append(item.get(key, ""))
+            lines.append("")
+        lines.append("### 关键结论")
+        for finding in item.get("findings") or []:
+            lines.append("- " + finding)
+        lines.append("")
+        for heading, key in [("一句话解读", "takeaway"), ("实践建议", "practice")]:
+            lines.append("### " + heading)
+            lines.append(item.get(key, ""))
+            lines.append("")
+        if item.get("url"):
+            lines.append("[阅读原文](%s)" % item["url"])
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+    return "\n".join(lines)
+
+
+HTML_TPL = """<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · __DATE__</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>__DATE__ 研究报告</h1><p class="summary">__SUMMARY__</p></header>
+__ARTICLES__
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>"""
+
+
+def build_html(report):
+    articles = []
+    for idx, item in enumerate(report.get("items", []), 1):
+        scores = item.get("scores") or {}
+        score_cells = "".join("<td>%s</td>" % scores.get(k, 0) for k in DIM_LABELS)
+        findings = "".join("<li>%s</li>" % f for f in (item.get("findings") or []))
+        articles.append("""
+<article>
+  <div class="num">PAPER %02d</div>
+  <h2>%s</h2>
+  <table><tr>%s<th>总分</th></tr><tr>%s<td><b>%s/30</b></td></tr></table>
+  <p class="oneline">%s</p>
+  <h3>背景</h3><p>%s</p>
+  <h3>核心方法</h3><p>%s</p>
+  <h3>关键结论</h3><ul>%s</ul>
+  <h3>一句话解读</h3><p>%s</p>
+  <h3>实践建议</h3><p>%s</p>
+  <p><a href="%s" target="_blank">阅读原文 ↗</a></p>
+</article>""" % (
+            idx,
+            _esc(item.get("title", "")),
+            "".join("<th>%s</th>" % l for l in DIM_LABELS.values()),
+            score_cells,
+            scores.get("total", 0),
+            _esc(item.get("oneline", "")),
+            _esc(item.get("background", "")),
+            _esc(item.get("method", "")),
+            findings,
+            _esc(item.get("takeaway", "")),
+            _esc(item.get("practice", "")),
+            _esc(item.get("url", "")),
+        ))
+    return HTML_TPL.replace("__DATE__", _esc(report.get("date", ""))) \
+        .replace("__SUMMARY__", _esc(report.get("summary", ""))) \
+        .replace("__ARTICLES__", "\n".join(articles))
+
+
+def _esc(s):
+    return str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_pdf(report, font_path, out_path):
+    from fpdf import FPDF
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=16)
+    pdf.add_page()
+    font = "Helvetica"
+    if font_path and Path(font_path).is_file():
+        pdf.add_font("CJK", "", font_path)
+        font = "CJK"
+
+    def write(text, size, height=5):
+        pdf.set_font(font, size=size)
+        pdf.multi_cell(0, height, str(text), new_x="LMARGIN", new_y="NEXT")
+
+    write("AI Frontiers Report " + report.get("date", ""), 18, 9)
+    write(report.get("summary", ""), 10)
+    pdf.ln(3)
+    for idx, item in enumerate(report.get("items", []), 1):
+        if pdf.get_y() > 235:
+            pdf.add_page()
+        write("%d. %s" % (idx, item.get("title", "")), 14, 7)
+        scores = item.get("scores") or {}
+        line = "  ".join("%s:%s" % (DIM_LABELS[k], scores.get(k, 0)) for k in DIM_LABELS)
+        write(line + "  Total:%s/30" % scores.get("total", 0), 9)
+        for label, key in [("一句话", "oneline"), ("背景", "background"), ("核心方法", "method"),
+                           ("一句话解读", "takeaway"), ("实践建议", "practice")]:
+            text = item.get(key, "")
+            if not text:
+                continue
+            write(label, 11)
+            write(text, 10)
+        findings = item.get("findings") or []
+        if findings:
+            write("关键结论", 11)
+            for finding in findings:
+                write("- " + finding, 10)
+        if item.get("url"):
+            write("原文: " + item["url"], 8, 4)
+        pdf.ln(4)
+    pdf.output(str(out_path))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("date", help="报告日期 YYYY-MM-DD")
+    args = parser.parse_args()
+    report = storage.load_report(args.date)
+    if not report:
+        raise SystemExit("找不到报告: " + args.date)
+    cfg = storage.load_settings().get("export", {})
+    doc_root = ROOT / cfg.get("doc_dir", "doc")
+    target = doc_root / args.date[:4] / args.date[5:7] / args.date
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "report.md").write_text(build_md(report), encoding="utf-8")
+    (target / "report.html").write_text(build_html(report), encoding="utf-8")
+    font_path = cfg.get("font", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf")
+    build_pdf(report, font_path, target / "report.pdf")
+    print("导出完成:", target)
+
+
+if __name__ == "__main__":
+    main()

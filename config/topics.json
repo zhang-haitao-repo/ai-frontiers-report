@@ -23,7 +23,7 @@
       "computer use"
     ],
     "exclude_keywords": ["survey", "position paper", "editorial"],
-    "max_papers_per_day": 3,
+    "max_papers_per_day": 1,
     "sort_by": "submittedDate"
   },
   "focus_areas": [

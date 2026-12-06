@@ -15,5 +15,10 @@
   },
   "cron": {
     "schedule": "0 8 * * *"
+  },
+  "export": {
+    "python": "/home/zht/.local/venvs/aifr-export/bin/python",
+    "font": "/home/zht/.local/share/fonts/WenQuanYi.ttf",
+    "doc_dir": "doc"
   }
 }

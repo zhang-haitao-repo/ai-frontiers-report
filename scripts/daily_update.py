@@ -47,6 +47,15 @@ def main():
         json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print("报告已写入:", out_path)
+    export_cfg = storage.load_settings().get("export", {})
+    venv_python = export_cfg.get("python", "/home/zht/.local/venvs/aifr-export/bin/python")
+    export_script = ROOT / "scripts" / "export_report.py"
+    try:
+        import subprocess
+        subprocess.run([venv_python, str(export_script), today], check=True, timeout=180)
+        print("已导出 HTML/MD/PDF 到 doc/")
+    except Exception as exc:
+        print("导出失败:", str(exc)[:200], flush=True)
 
 
 if __name__ == "__main__":
