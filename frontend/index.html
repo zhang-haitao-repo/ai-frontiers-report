@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Frontiers Report · Agent 研究报告</title>
+<script>
+  // Funnel 子路径必须以斜杠结尾，否则相对资源会解析到根域名而 404。
+  if (!location.pathname.endsWith('/')) {
+    location.replace(location.pathname + '/' + location.search + location.hash);
+  }
+</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
