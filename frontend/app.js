@@ -394,33 +394,88 @@ async function renderSpecials() {
       </div>
       <p class="hero-summary">日报帮你跟进最新论文，专题帮你看透一个方向。每月聚焦一个主题，把来龙去脉、方法图谱、关键论文和落地实践一次讲清。</p>
     </section>
-    <div class="feed" style="margin-top:18px">${reports.length ? reports.map((r) => `
-      <article class="card">
-        <div class="card-head">
-          <div class="card-top">
-            <span class="badge paper">专题</span>
-            <span class="pill">${esc(r.month)}</span>
-            <span class="pill">${esc(r.status || '进行中')}</span>
-          </div>
-          <h2>${esc(r.title)}</h2>
-          <p class="oneline">${esc(r.summary)}</p>
-          <div class="tags">${(r.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-        </div>
-        <div class="detail">
-          <div class="section"><h4>为什么重要</h4><p>${esc(r.why || '')}</p></div>
-          <div class="section"><h4>报告大纲</h4><ul>${(r.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-          ${(r.method_map || []).length ? `<div class="section"><h4>方法图谱</h4>${r.method_map.map((m) => `
-            <div style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px">
-              <b style="color:var(--accent)">${esc(m.name)}</b> <span class="muted">· ${esc(m.works || '')}</span>
-              <p style="margin:6px 0">${esc(m.desc || '')}</p>
-              <p style="margin:4px 0"><span class="muted">优势：</span>${esc(m.pros || '')}</p>
-              <p style="margin:4px 0"><span class="muted">局限：</span>${esc(m.cons || '')}</p>
-            </div>`).join('')}</div>` : ''}
-          ${(r.selection_guide || []).length ? `<div class="section"><h4>选型建议</h4><ul>${r.selection_guide.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-          ${(r.related_papers || []).length ? `<div class="section"><h4>关联论文</h4><p class="muted">${r.related_papers.length} 篇深度拆解已汇入本专题（见 12 月 8 日报告）</p></div>` : ''}
-        </div>
-      </article>`).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>`;
+    <div class="feed" style="margin-top:18px">${reports.length ? reports.map((r) => specialCard(r)).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>
+    <div id="paper-modal" class="modal" style="display:none"></div>`;
   bindCards(main);
+  main.querySelectorAll('.paper-link').forEach((el) => {
+    el.addEventListener('click', (e) => { e.stopPropagation(); openPaperModal(el.dataset.pid); });
+  });
+  main.addEventListener('click', (e) => {
+    if (e.target.id === 'paper-modal') closePaperModal();
+  });
+}
+
+function specialCard(r) {
+  const routes = (r.method_map || []).length;
+  const papers = (r.related_papers || []).length;
+  return `<article class="card special-card">
+    <div class="special-cover">
+      <div class="card-top">
+        <span class="badge paper">专题报告</span>
+        <span class="pill">${esc(r.month)}</span>
+        <span class="pill">${esc(r.status || '进行中')}</span>
+      </div>
+      <h2>${esc(r.title)}</h2>
+      <p class="oneline">${esc(r.summary)}</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><b>${papers}</b><span>核心论文</span></div>
+        <div class="hero-stat"><b>${routes}</b><span>方法路线</span></div>
+        <div class="hero-stat"><b>${(r.tags || []).length}</b><span>主题标签</span></div>
+      </div>
+      <div class="tags">${(r.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    </div>
+    <div class="card-head">
+      <div class="section"><h4>为什么重要</h4><p>${esc(r.why || '')}</p></div>
+      <div class="section"><h4>报告大纲</h4><ul>${(r.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div class="section"><h4>方法图谱 · ${routes} 条路线</h4>
+        <div class="route-grid">${(r.method_map || []).map((m, i) => `
+          <div class="route-card">
+            <div class="route-head"><span class="route-num">0${i + 1}</span><b>${esc(m.name)}</b></div>
+            <div class="route-works">${esc(m.works || '')}</div>
+            <p>${esc(m.detailed_desc || m.desc || '')}</p>
+            <p class="route-insight">${esc(m.key_insight || '')}</p>
+            <div class="route-pros"><span>优势</span>${esc(m.pros || '')}</div>
+            <div class="route-cons"><span>局限</span>${esc(m.cons || '')}</div>
+            ${(m.use_cases || []).length ? `<div class="route-cases"><span>适用场景</span>${m.use_cases.map((c) => esc(c)).join(' · ')}</div>` : ''}
+            ${(m.papers || []).length ? `<div class="route-papers">${m.papers.map((p) => `<button class="paper-link" data-pid="${esc(p)}">论文 ↗</button>`).join('')}</div>` : ''}
+          </div>`).join('')}</div>
+      </div>
+      ${(r.selection_guide || []).length ? `<div class="section"><h4>选型建议</h4><ul>${r.selection_guide.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${papers ? `<div class="section"><h4>核心论文（${papers} 篇）· 点击查看完整拆解</h4><div class="paper-list">${r.related_papers.map((p) => `<button class="paper-link paper-item" data-pid="${esc(p)}">${esc(p)} ↗</button>`).join('')}</div></div>` : ''}
+    </div>
+  </article>`;
+}
+
+let paperIndex = null;
+async function openPaperModal(pid) {
+  if (!paperIndex) {
+    paperIndex = {};
+    try {
+      const catalog = await api('catalog');
+      catalog.forEach((item) => { paperIndex[item.id] = item; });
+    } catch (e) { /* ignore */ }
+  }
+  const item = paperIndex[pid];
+  const modal = $('#paper-modal');
+  if (!modal) return;
+  if (!item) {
+    modal.innerHTML = `<div class="modal-inner"><p>未找到论文 ${esc(pid)}</p><button class="chip" onclick="closePaperModal()">关闭</button></div>`;
+  } else {
+    modal.innerHTML = `<div class="modal-inner">
+      <button class="modal-close" onclick="closePaperModal()">✕</button>
+      <div class="card-top"><span class="badge ${esc(item.type)}">${TYPE_LABEL[item.type] || esc(item.type)}</span>
+        <span class="total-score">总分 ${(item.scores || {}).total || 0}/30</span><span class="source">${esc(item.source || '')}</span></div>
+      <h2>${esc(item.title)}</h2>
+      ${detailHTML(item)}
+    </div>`;
+  }
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function closePaperModal() {
+  const modal = $('#paper-modal');
+  if (modal) modal.style.display = 'none';
+  document.body.style.overflow = '';
 }
 
 function refreshCurrentView() {

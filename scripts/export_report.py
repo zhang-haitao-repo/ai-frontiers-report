@@ -39,18 +39,31 @@ def build_md(report):
         lines.append("")
         lines.append("**一句话**：" + item.get("oneline", ""))
         lines.append("")
-        for heading, key in [("背景", "background"), ("核心方法", "method")]:
-            lines.append("### " + heading)
-            lines.append(item.get(key, ""))
-            lines.append("")
+        for heading, key in [
+            ("背景与来龙去脉", "background"),
+            ("核心思路", "core_idea"),
+            ("方法详解", "method"),
+            ("实验设置", "experiment"),
+        ]:
+            if item.get(key):
+                lines.append("### " + heading)
+                lines.append(item.get(key, ""))
+                lines.append("")
         lines.append("### 关键结论")
         for finding in item.get("findings") or []:
             lines.append("- " + finding)
         lines.append("")
-        for heading, key in [("一句话解读", "takeaway"), ("实践建议", "practice")]:
-            lines.append("### " + heading)
-            lines.append(item.get(key, ""))
-            lines.append("")
+        for heading, key in [
+            ("局限与争议", "limitations"),
+            ("与已有工作的关系", "relation"),
+            ("一句话解读", "takeaway"),
+            ("给普通用户的建议", "practice_user"),
+            ("给开发者的建议", "practice_dev"),
+        ]:
+            if item.get(key):
+                lines.append("### " + heading)
+                lines.append(item.get(key, ""))
+                lines.append("")
         if item.get("url"):
             lines.append("[阅读原文](%s)" % item["url"])
         lines.append("")
@@ -90,23 +103,40 @@ __ARTICLES__
 </div></body></html>"""
 
 
+SECTION_FIELDS = [
+    ("背景与来龙去脉", "background"), ("核心思路", "core_idea"),
+    ("方法详解", "method"), ("实验设置", "experiment"),
+    ("关键结论", "findings"), ("局限与争议", "limitations"),
+    ("与已有工作的关系", "relation"), ("一句话解读", "takeaway"),
+    ("给普通用户的建议", "practice_user"), ("给开发者的建议", "practice_dev"),
+]
+
+
+def _section_html(heading, item, key):
+    if key == "findings":
+        values = item.get("findings") or []
+        if not values:
+            return ""
+        return "<h3>%s</h3><ul>%s</ul>" % (heading, "".join("<li>%s</li>" % _esc(v) for v in values))
+    value = item.get(key, "")
+    if not value:
+        return ""
+    return "<h3>%s</h3><p>%s</p>" % (heading, _esc(value))
+
+
 def build_html(report):
     articles = []
     for idx, item in enumerate(report.get("items", []), 1):
         scores = item.get("scores") or {}
         score_cells = "".join("<td>%s</td>" % scores.get(k, 0) for k in DIM_LABELS)
-        findings = "".join("<li>%s</li>" % f for f in (item.get("findings") or []))
+        sections = "".join(_section_html(heading, item, key) for heading, key in SECTION_FIELDS)
         articles.append("""
 <article>
   <div class="num">PAPER %02d</div>
   <h2>%s</h2>
   <table><tr>%s<th>总分</th></tr><tr>%s<td><b>%s/30</b></td></tr></table>
   <p class="oneline">%s</p>
-  <h3>背景</h3><p>%s</p>
-  <h3>核心方法</h3><p>%s</p>
-  <h3>关键结论</h3><ul>%s</ul>
-  <h3>一句话解读</h3><p>%s</p>
-  <h3>实践建议</h3><p>%s</p>
+  %s
   <p><a href="%s" target="_blank">阅读原文 ↗</a></p>
 </article>""" % (
             idx,
@@ -115,11 +145,7 @@ def build_html(report):
             score_cells,
             scores.get("total", 0),
             _esc(item.get("oneline", "")),
-            _esc(item.get("background", "")),
-            _esc(item.get("method", "")),
-            findings,
-            _esc(item.get("takeaway", "")),
-            _esc(item.get("practice", "")),
+            sections,
             _esc(item.get("url", "")),
         ))
     return HTML_TPL.replace("__DATE__", _esc(report.get("date", ""))) \
@@ -155,18 +181,30 @@ def build_pdf(report, font_path, out_path):
         scores = item.get("scores") or {}
         line = "  ".join("%s:%s" % (DIM_LABELS[k], scores.get(k, 0)) for k in DIM_LABELS)
         write(line + "  Total:%s/30" % scores.get("total", 0), 9)
-        for label, key in [("一句话", "oneline"), ("背景", "background"), ("核心方法", "method"),
-                           ("一句话解读", "takeaway"), ("实践建议", "practice")]:
+        write("一句话", 11)
+        write(item.get("oneline", ""), 10)
+        for label, key in [
+            ("背景与来龙去脉", "background"), ("核心思路", "core_idea"),
+            ("方法详解", "method"), ("实验设置", "experiment"),
+        ]:
             text = item.get(key, "")
-            if not text:
-                continue
-            write(label, 11)
-            write(text, 10)
+            if text:
+                write(label, 11)
+                write(text, 10)
         findings = item.get("findings") or []
         if findings:
             write("关键结论", 11)
             for finding in findings:
                 write("- " + finding, 10)
+        for label, key in [
+            ("局限与争议", "limitations"), ("与已有工作的关系", "relation"),
+            ("一句话解读", "takeaway"), ("给普通用户的建议", "practice_user"),
+            ("给开发者的建议", "practice_dev"),
+        ]:
+            text = item.get(key, "")
+            if text:
+                write(label, 11)
+                write(text, 10)
         if item.get("url"):
             write("原文: " + item["url"], 8, 4)
         pdf.ln(4)

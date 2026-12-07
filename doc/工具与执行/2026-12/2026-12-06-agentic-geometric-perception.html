@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-06</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-06 研究报告</h1><p class="summary">让AI逐张图现场写程序调工具，破解三维感知难题</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Agentic Geometric Perception</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>3</td><td>4</td><td>5</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">让AI逐张图现场写程序调工具，破解三维感知难题</p>
+  <h3>背景与来龙去脉</h3><p>三维感知是让机器从照片或视频里还原立体结构、物体位置与运动，是机器人、自动驾驶、增强现实的地基。过去两条主流路子：前馈网络像流水线工人，一张图进去算一次深度或姿态，快却只按训练见过的套路干活；测试时优化像按图纸打磨零件，对每张图最小化预先写好的误差，精细却慢。二者都把'怎么推'提前定死：用哪个模型、怎么组合、优化什么目标，所有输入一视同仁。现实图片却来自长尾——两张照片几乎无重叠、镜头突然抖动、玻璃透明反光，预设假设一失效，前馈模型不知道自己不可靠，优化也不会换一条证据路线。如今语言智能体已证明'多花时间试错验证'能解难题，编码智能体更能写程序办事。作者于是发问：与其再设计一个固定算法，何不让AI对每个样本自己找推理流程？</p><h3>核心思路</h3><p>一句话洞察：把'设计方法'的权力从作者交给AI。智能体拿到图像、自然语言任务说明和一个工具箱（现成的深度、标定、SLAM、跟踪、分割模型），现场写一段专属程序并执行——像大厨不照固定菜谱，尝过食材再定做法。它可调多个工具互相印证、变换输入找新线索、渲染中间图自查；一条路走不通就换几何线索重来。作者刻意保持极简：提示不为任务调参、不给策略暗示，只说'尽力而为'，也没有任何任务专用训练。</p><h3>方法详解</h3><p>做法分三步。一，备料：容器配一张H100、14核CPU、150GB内存并断网，装入现有最强方法、COLMAP、渲染器和科学计算库；四个现成编码智能体轮番上阵（Codex配GPT-6 Astra、Claude Code配Opus 5.5、Antigravity CLI配Gemini 4 Argon、Kimi Code配K3.1），均用最高推理档。二，写程序：它自行决定调哪些工具、如何组合，还会写经典几何代码（捆集调整、PnP、鲁棒估计）。比如测透明玻璃，立体匹配被穿透的光骗过，它就改找贴在玻璃上的纸条、缝隙、边框，先拟合这些结构再反推玻璃面——像侦探发现指纹花了，转去问目击者。三，自查改道：把中间结果渲染成图自己看，用样本特有的信号验证；做里程计时发现有人举反光板走动，就遮掉动态前景、只用静止背景定位。图片给60至90分钟，人体运动与新视角合成给3小时，超时就提交已写结果。关键设计是'给工具不给配方'：接口和提示统一，唯独不规定解法。</p><h3>实验设置</h3><p>覆盖12类任务、16个设置：无重叠图像对估相对旋转（UnScenePairs-t）、焦距会变的InFlux/InFlux++、Princeton365里程计、TAPVid-3D/EgoPoints/ITTO-MOSE点跟踪、EgoXtreme物体姿态、EMDB-2人体运动、HAMMER/DIODE单图深度、LayeredFlow立体匹配与光流、NVIDIA动态场景与Mip-NeRF 360新视角合成。对手是各任务最强方法，如VGGT、Depth Anything 3、DROID-SLAM、CoTracker3、FoundationStereo、PicoPose/MegaPose、MoGe、StereoGS。用官方指标（角度误差、轨迹误差、Jaccard、δ1、EPE、PSNR），同样本评测（大库按种子0抽前若干），并设'逐样本挑最强基线'的预言机和'写死固定流程'两组对照。</p><h3>关键结论</h3><ul><li>GPT-6 Astra版智能体在16个设置中赢下15个，Claude Opus 5.5版16战全胜，最高提升5.8倍；但Kimi K3.1只赢5个——可见'会搜流程'高度依赖底层模型推理能力，不是套个壳就灵。</li><li>增益集中在旧方法集体翻车处：立体匹配端点误差4.29降至0.87（降80%），光流12.77降至2.21（降83%）。连逐点挑最接近真值基线的预言机也只有3.40和10.50，说明它真找到了新证据，而非挑挑捡捡。</li><li>15个设置里有12个，智能体胜过'用真值逐样本挑最强三个旧方法'的预言机：相机内参68.3对47.9，无框物体姿态70.8对39.2。旧方法常在同一个难样本上一起失败，再怎么选也救不回来。</li><li>让智能体先看10个带标签样本写固定流程、再冻住跑新数据：它赢旧方法11/15，却仍输给逐样本搜索13/15；静态新视角合成几乎打平（21.58对21.66）。应变的价值主要在失败原因千差万别的任务上。</li><li>短板也清楚：单图无内参的深度几乎没赚到，HAMMER上68.6反低于旧方法71.4，DIODE仅76.6对74.8，因缺判断尺度的独立线索。代价也高：相机内参单样本中位43分钟、810万token，基线仅6.4秒。</li></ul><h3>局限与争议</h3><p>论文自承：一是贵，单样本几分钟到几十分钟、最多810万token，而基线常是秒级；二是挑模型，较弱模型只赢5/16；三是单图深度等证据稀缺时无效，甚至重缩放把本来正确的尺度弄坏；四是验证器会骗自己——它挑'正交平面更多'或'轮廓更贴合'的准则，结果场景看着更整齐、真值却更差。补充边界：多数只评100个样本、固定随机种子，统计稳定性有限；工具箱、接口和任务说明由作者手工搭好，'极简'仍藏工程门槛；预言机用真值，是上界而非可部署方案；依赖闭源前沿模型，复现成本与训练数据污染风险难排除；分钟级延迟决定它进不了实时机器人或自动驾驶的控制回路。</p><h3>与已有工作的关系</h3><p>它站在两条老路的肩上：前馈几何模型（VGGT、Depth Anything 3、CoTracker、DROID-SLAM等）和逐场景优化（捆集调整、SfM、NeRF/3D高斯），再接上语言模型的思维链与能写能跑的编码智能体。前人比的是'谁的方法更准'，默认一套流程通吃所有输入；这篇把那些方法降格为可调用工具，搜索'流程本身'，解决固定推断在长尾输入上不会自我纠错的老毛病。它还顺手暴露任务边界的人为性：标定模型帮了深度和旋转，点跟踪帮了光流，据此呼吁共享中间表示、模块化几何推理与多线索验证的新体系。</p><h3>一句话解读</h3><p>对普通人而言，意义不是又刷了几个榜，而是展示了一种新工作方式：面对一张难照片，AI不再死守标准动作，而像会看情况的大夫——先做检查、看结果、发现不对就换方案。透明玻璃、浓烟、快速变焦这些让专用工具失灵的边角场景，正是它大显身手之处。但它慢且贵，短期不会取代手机里秒出的深度图；更现实的角色是当'难题专家'和'出题人'：把难例的高质量答案批量造出来，训练更快更小的模型，最终让日常应用也变聪明。'让AI为每个问题现写方法'这条路线，比分数更值得记住。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：一，先用快模型跑一遍，只对低置信度或明显异常的样本启用智能体，别全量硬上；二，把输入输出格式、可用工具清单写清楚，别让它猜任务；三，要求把中间结果可视化出来自查，而不是只信一个数字；四，准备独立验证信号（多视角一致性、重投影误差），没有可靠校验时它的'自信'可能全是错觉；五，单张照片又无相机参数这类信息不足场景，降低期待；六，设好时间和预算上限，到点收工；七，把它反复写出的成功套路攒成固定脚本，下次直接复用。</p><h3>给开发者的建议</h3><p>给开发者的建议：一，把现有SOTA统一封装成带清晰输入输出和错误码的工具，再配沙箱、渲染器、COLMAP与数值库；二，用执行反馈做强化学习或把成功程序蒸馏成小流程，缩小与闭源模型差距、减少搜索轮数；三，做难度路由，用不确定性或一致性检测触发智能体，常规流量继续走前馈；四，补校准过的验证器和不确定性估计，防止'正交平面更多'这类误导准则；五，把难例输出当伪标签反哺训练；六，对DIODE这类固定数据集的尺度偏差可预先标定并写进固定程序；七，优先在离线质检、数据标注、透明与反光物体场景落地，别碰实时控制回路。</p>
+  <p><a href="https://arxiv.org/abs/2612.06322v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

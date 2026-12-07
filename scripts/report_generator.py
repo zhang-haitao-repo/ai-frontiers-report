@@ -10,7 +10,7 @@ import storage
 
 DIMENSIONS = ("importance", "practicality", "readability", "reproducibility", "impact", "timeliness")
 
-PROMPT = """你是 AI 研究解析作者。请为下面这篇论文写一份中文深度解析，并给出 6 维评分。
+PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一份**深度**中文解析，并给出 6 维评分。
 
 标题：{title}
 作者：{authors}
@@ -18,18 +18,23 @@ PROMPT = """你是 AI 研究解析作者。请为下面这篇论文写一份中�
 链接：{url}
 
 写作要求：
-- 使用中文和通用词汇，让非专业读者也能轻易看懂，避免堆砌术语
-- 总字数 500 字以上
+- 使用中文和通用词汇，让非专业读者也能轻易看懂，避免堆砌术语，多用具体例子和类比
+- 总字数 2000-2500 字，是深度拆解而非新闻摘要，每段都要有实质内容
 - 严格只输出一个 JSON 对象，不要输出 markdown 代码块，不要输出解释文字
-- JSON 字段如下：
+- JSON 字段如下（字符串内如需换行请用 \\n）：
 {{
   "oneline": "一句话概括，30 字以内",
-  "background": "背景：解决什么问题、为什么重要，100 字以上",
-  "method": "核心方法：用通俗语言解释怎么做，150 字以上",
-  "findings": ["关键结论1", "关键结论2", "关键结论3"],
-  "takeaway": "一句话解读：对普通读者意味着什么，80 字以上",
-  "practice": "实践建议：读者能怎么用或怎么关注，100 字以上",
-  "tags": ["中文标签1", "中文标签2", "中文标签3"],
+  "background": "背景与来龙去脉：这个问题从哪里来、前人卡在哪里、为什么现在重要，300 字以上",
+  "core_idea": "核心思路： researchers 到底想出了什么招，用一两句话讲清最关键洞察，150 字以上",
+  "method": "方法详解：拆成 2-3 个步骤，每步配具体例子或类比，关键设计点单独讲清，400-500 字",
+  "experiment": "实验设置：用了什么数据集、对比了哪些基线、怎么评测的，150 字以上",
+  "findings": ["关键结论1（带数字和对比，80-100字）", "关键结论2（80-100字）", "关键结论3（80-100字）", "关键结论4（80-100字）", "关键结论5（80-100字）"],
+  "limitations": "局限与争议：论文自己承认的不足 + 你补充的边界条件，200 字以上",
+  "relation": "与已有工作的关系：这篇论文站在谁的肩膀上、解决了前人的什么问题，150 字以上",
+  "takeaway": "一句话解读：对普通读者意味着什么，150 字以上",
+  "practice_user": "给普通用户的建议：可操作的清单，150 字以上",
+  "practice_dev": "给开发者的建议：可操作的技术建议，150 字以上",
+  "tags": ["中文标签1", "中文标签2", "中文标签3", "中文标签4"],
   "scores": {{
     "importance": 4,
     "practicality": 3,
@@ -48,7 +53,7 @@ PROMPT = """你是 AI 研究解析作者。请为下面这篇论文写一份中�
 - impact 影响力：预期引用与行业影响
 - timeliness 时效性：是否切中当前热点
 
-请客观打分，不要全给满分。"""
+请客观打分，不要全给满分。内容要有深度、有细节、有批判性，不是宣传稿。"""
 
 
 def _extract_text(stdout):
@@ -94,7 +99,20 @@ def generate(paper, topics=None):
         text = text.split("```", 2)[1]
         if text.lstrip().startswith("json"):
             text = text.lstrip()[4:]
-    parsed = json.loads(text)
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        # 偶发输出为空或格式异常，重试一次
+        proc = subprocess.run(
+            [cli, "-p", "--output-format", "json", prompt],
+            capture_output=True, text=True, timeout=420,
+        )
+        text = _extract_text(proc.stdout)
+        if text.startswith("```"):
+            text = text.split("```", 2)[1]
+            if text.lstrip().startswith("json"):
+                text = text.lstrip()[4:]
+        parsed = json.loads(text)
     scores = normalize_scores(parsed.get("scores"))
     return {
         "id": "paper-" + paper["id"].replace("/", "-"),
@@ -106,13 +124,19 @@ def generate(paper, topics=None):
         "url": paper.get("url", ""),
         "impact": scores["impact"],
         "scores": scores,
-        "reading_time": 5,
+        "reading_time": 10,
         "oneline": parsed.get("oneline", ""),
         "background": parsed.get("background", ""),
+        "core_idea": parsed.get("core_idea", ""),
         "method": parsed.get("method", ""),
+        "experiment": parsed.get("experiment", ""),
         "findings": parsed.get("findings", []) or [],
+        "limitations": parsed.get("limitations", ""),
+        "relation": parsed.get("relation", ""),
         "takeaway": parsed.get("takeaway", ""),
-        "practice": parsed.get("practice", ""),
+        "practice_user": parsed.get("practice_user", ""),
+        "practice_dev": parsed.get("practice_dev", ""),
+        "practice": parsed.get("practice_user", parsed.get("practice", "")),
         "tags": parsed.get("tags", []) or ["Agent"],
     }
 
