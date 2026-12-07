@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-08</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-08 研究报告</h1><p class="summary">用双时态知识图谱记录事实的有效期，让 AI 回答「三个月前是什么样」</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Zep: A Temporal Knowledge Graph Architecture for Agent Memory</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>5</td><td>4</td><td>5</td><td><b>26/30</b></td></tr></table>
+  <p class="oneline">用双时态知识图谱记录事实的有效期，让 AI 回答「三个月前是什么样」</p>
+  <h3>背景</h3><p>现实世界的信息是随时间变化的：某人的公司、住处、观点都会变。传统知识图谱默认一条事实永久有效，这导致 AI 无法正确处理「小明上周喜欢喝咖啡，但这周改喝茶了」这类问题。企业场景尤其需要这种时间维度的推理能力——既要知道现在的状态，也要能还原历史。Zep 就是为此设计的记忆层服务。</p>
+  <h3>核心方法</h3><p>Zep 的核心引擎 Graphiti 构建了一个「双时态知识图谱」。它把记忆分成三层：原始事件层、实体事实层、社区摘要层。每条事实边带有四个时间戳，分别记录它在现实中何时有效、系统中何时创建和失效。当新事实与旧事实冲突时，系统不删除旧事实，而是把它的有效期截断——这样既能回答「现在是什么」，也能回答「三个月前是什么」。检索时混合使用向量相似度、关键词和图搜索，再重新排序。</p>
+  <h3>关键结论</h3><ul><li>在深度记忆检索基准上以 94.8% 略胜 MemGPT 的 93.4%。</li><li>在更具挑战性的 LongMemEval 上，准确率从 60.2% 提升到 71.2%，同时把平均上下文从 11.5 万 token 压到 1.6k，延迟降低约 90%。</li><li>论文也坦承短板：单会话助手的细节保留反而下降约 17.7%，构图阶段的模型调用成本较高。</li></ul>
+  <h3>一句话解读</h3><p>Zep 让我们看到，时间的维度对记忆有多重要。真正的记忆不是一堆静态事实，而是一条有起点和终点的时间线。这对需要审计、需要追溯的应用场景（客服、医疗、法务）尤其关键——你不仅要知道答案，还要能说清这个答案在哪个时间段成立。</p>
+  <h3>实践建议</h3><p>如果你的应用涉及用户状态随时间变化（偏好、职位、项目进度），双时态图是值得考虑的方案，Graphiti 开源可直接用。但要评估成本：构图阶段要调用模型抽取实体和关系。对于简单的偏好记忆，它可能过重；对于复杂的企业知识管理，它的价值才显现出来。</p>
+  <p><a href="https://arxiv.org/abs/2501.13956" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

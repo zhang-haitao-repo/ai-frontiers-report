@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-08</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-08 研究报告</h1><p class="summary">给虚拟小镇的居民装上记忆流和反思机制，涌现出真实的社交行为</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Generative Agents: Interactive Simulacra of Human Behavior</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>5</td><td>3</td><td>4</td><td>5</td><td>5</td><td>3</td><td><b>25/30</b></td></tr></table>
+  <p class="oneline">给虚拟小镇的居民装上记忆流和反思机制，涌现出真实的社交行为</p>
+  <h3>背景</h3><p>要让人工智能体表现得像人，光会说话远远不够，还得会记忆、会反思、会规划。斯坦福的研究者搭建了一个名为 Smallville 的虚拟小镇，放入 25 个 AI 居民，想看看它们能否像真人一样生活。挑战在于：如果智能体只能记住零散的观察，它就无法形成「我这个人是怎样的」「我和谁关系好」这类抽象认知，行为会很单薄。这项工作的目标就是让智能体拥有从日常经历中提炼高层认知的能力。</p>
+  <h3>核心方法</h3><p>系统给每个智能体配了一条「记忆流」，把所有观察到的事以自然语言存下来，附带时间和重要性。检索时用一个三因子公式打分：新鲜度（越近越优先，指数衰减）、重要性（由模型给事件打 1-10 分）、相关性（与当前问题的语义相似度）。最关键的创新是「反思」机制：当近期事件的重要性累计超过阈值，智能体会停下来思考「这些经历说明我是怎样的人」，生成高层结论写回记忆，供以后反复使用。有了反思，智能体还能制定从粗到细的计划，并根据新观察随时调整。</p>
+  <h3>关键结论</h3><ul><li>在 25 个智能体、模拟两天的实验中，仅给出「办一场情人节派对」这一条种子指令，就涌现出信息传播、互相邀约、协调出席等复杂社会行为。</li><li>消融实验表明，观察、规划、反思三个模块缺一不可，去掉反思后智能体的行为明显变得肤浅。</li><li>局限也很明确：反思是粗粒度摘要而非因果结构，记忆流线性增长导致检索成本上升，评测依赖主观人类判断。</li></ul>
+  <h3>一句话解读</h3><p>这项工作说明真正像人的记忆不是录像式的完整记录，而是不断提炼、不断抽象的过程。我们记住的不是某年某月某天做了什么，而是「我是一个热爱研究的人」这样的结论。对AI助手设计来说，这正是从「存数据」走向「懂用户」的关键一步。</p>
+  <h3>实践建议</h3><p>如果你想让 AI 应用表现出个性，可以借鉴「反思」的思路：不要只存原始对话，而是定期让模型从历史中提炼用户画像和偏好摘要，再把这些摘要用于后续交互。检索时的三因子打分也很实用——单纯按语义相似度找记忆往往会漏掉重要但表述不同的内容。</p>
+  <p><a href="https://arxiv.org/abs/2304.03442" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

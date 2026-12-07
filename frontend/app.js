@@ -409,7 +409,15 @@ async function renderSpecials() {
         <div class="detail">
           <div class="section"><h4>为什么重要</h4><p>${esc(r.why || '')}</p></div>
           <div class="section"><h4>报告大纲</h4><ul>${(r.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-          ${(r.related_papers || []).length ? `<div class="section"><h4>关联论文</h4><p class="muted">${r.related_papers.length} 篇日报论文已汇入本专题</p></div>` : ''}
+          ${(r.method_map || []).length ? `<div class="section"><h4>方法图谱</h4>${r.method_map.map((m) => `
+            <div style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px">
+              <b style="color:var(--accent)">${esc(m.name)}</b> <span class="muted">· ${esc(m.works || '')}</span>
+              <p style="margin:6px 0">${esc(m.desc || '')}</p>
+              <p style="margin:4px 0"><span class="muted">优势：</span>${esc(m.pros || '')}</p>
+              <p style="margin:4px 0"><span class="muted">局限：</span>${esc(m.cons || '')}</p>
+            </div>`).join('')}</div>` : ''}
+          ${(r.selection_guide || []).length ? `<div class="section"><h4>选型建议</h4><ul>${r.selection_guide.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          ${(r.related_papers || []).length ? `<div class="section"><h4>关联论文</h4><p class="muted">${r.related_papers.length} 篇深度拆解已汇入本专题（见 12 月 8 日报告）</p></div>` : ''}
         </div>
       </article>`).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>`;
   bindCards(main);
