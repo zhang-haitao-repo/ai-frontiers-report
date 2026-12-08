@@ -37,7 +37,7 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
   "takeaway": "一句话解读：对普通读者意味着什么，150 字以上",
   "practice_user": "给普通用户的建议：可操作的清单，150 字以上",
   "practice_dev": "给开发者的建议：可操作的技术建议，150 字以上",
-  "tags": ["中文标签1", "中文标签2", "中文标签3", "中文标签4"],
+  "tags": ["从下方词表中原样选取的标签1", "标签2", "标签3"],
   "scores": {{
     "importance": 4,
     "practicality": 3,
@@ -47,6 +47,9 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
     "timeliness": 5
   }}
 }}
+
+标签要求：tags 只能从下方词表中原样选取 2-3 个，不要自造、拆分或改写标签。
+可用词表：{tag_vocabulary}
 
 评分标准（每项 1-5 的整数）：
 - importance 重要性：对 Agent 研究领域的推进程度
@@ -81,6 +84,18 @@ def normalize_scores(raw):
         scores[dim] = max(1, min(5, value))
     scores["total"] = sum(scores[d] for d in DIMENSIONS)
     return scores
+
+
+def _normalize_tags(raw, vocab):
+    """只在受控词表内保留标签，词表外的自由标签一律丢弃。"""
+    tags = []
+    for tag in raw or []:
+        if tag in vocab and tag not in tags:
+            tags.append(tag)
+    if tags:
+        return tags[:3]
+    fallback = "智能体基础" if "智能体基础" in vocab else vocab[0]
+    return [fallback]
 
 
 def _call_cli(cli, prompt, model=None, fallback=None):
@@ -119,11 +134,14 @@ def _parse_output(stdout):
 
 def generate(paper, topics=None):
     cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
+    topics = topics or {}
+    vocab = topics.get("tag_vocabulary") or topics.get("focus_areas") or ["Agent"]
     prompt = PROMPT.format(
         title=paper["title"],
         authors=", ".join(paper.get("authors", [])[:5]),
         abstract=paper.get("abstract", "")[:3000],
         url=paper.get("url", ""),
+        tag_vocabulary="、".join(vocab),
     )
     # 主模型 + CLI 层过载自动切替补；若调用失败或输出异常，再用替补模型重试一次
     proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
@@ -160,7 +178,7 @@ def generate(paper, topics=None):
         "practice_user": parsed.get("practice_user", ""),
         "practice_dev": parsed.get("practice_dev", ""),
         "practice": parsed.get("practice_user", parsed.get("practice", "")),
-        "tags": parsed.get("tags", []) or ["Agent"],
+        "tags": _normalize_tags(parsed.get("tags"), vocab),
     }
 
 

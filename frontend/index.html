@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>AI Frontiers Report · Agent 研究前沿</title>
 <script>
   // Funnel 子路径必须以斜杠结尾，否则相对资源会解析到根域名而 404。
@@ -13,6 +14,7 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<a class="skip-link" href="#main">跳到主要内容</a>
 <div class="app-shell">
   <header class="topbar">
     <div class="brand">
@@ -23,20 +25,19 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <input id="search" type="search" placeholder="搜索论文、标签…" autocomplete="off">
-      <button id="theme-toggle" title="切换明暗主题" aria-label="切换主题">◐</button>
+      <input id="search" type="search" placeholder="搜索论文、标签…" aria-label="搜索解析与标签" autocomplete="off">
+      <button id="theme-toggle" type="button" title="切换明暗主题" aria-label="切换明暗主题" aria-pressed="false">◐</button>
     </div>
   </header>
 
-  <nav class="tabbar" id="tabbar">
-    <button class="tab active" data-view="today"><span class="tab-num">01</span>今日</button>
-    <button class="tab" data-view="leaderboard"><span class="tab-num">02</span>排行</button>
-    <button class="tab" data-view="categories"><span class="tab-num">03</span>分类</button>
-    <button class="tab" data-view="stats"><span class="tab-num">04</span>统计</button>
-    <button class="tab" data-view="specials"><span class="tab-num">05</span>专题报告</button>
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="内容分区">
+    <button class="tab" type="button" role="tab" data-view="today" aria-selected="true">今日</button>
+    <button class="tab" type="button" role="tab" data-view="all" aria-selected="false">全部</button>
+    <button class="tab" type="button" role="tab" data-view="stats" aria-selected="false">统计</button>
+    <button class="tab" type="button" role="tab" data-view="specials" aria-selected="false">专题</button>
   </nav>
 
-  <main id="main" class="main-area">
+  <main id="main" class="main-area" tabindex="-1">
     <div class="loading">正在加载研究数据…</div>
   </main>
 
