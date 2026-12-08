@@ -10,6 +10,9 @@ import storage
 
 DIMENSIONS = ("importance", "practicality", "readability", "reproducibility", "impact", "timeliness")
 
+MODEL = "hy4flash-free"
+FALLBACK_MODEL = "hy4flash"
+
 PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一份**深度**中文解析，并给出 6 维评分。
 
 标题：{title}
@@ -80,6 +83,40 @@ def normalize_scores(raw):
     return scores
 
 
+def _call_cli(cli, prompt, model=None, fallback=None):
+    args = [cli, "-p", "--output-format", "json"]
+    if model:
+        args += ["--model", model]
+    if fallback:
+        args += ["--fallback-model", fallback]
+    args.append(prompt)
+    return subprocess.run(args, capture_output=True, text=True, timeout=420)
+
+
+def _parse_output(stdout):
+    text = _extract_text(stdout)
+    if text.startswith("```"):
+        text = text.split("```", 2)[1]
+        if text.lstrip().startswith("json"):
+            text = text.lstrip()[4:]
+    # 触发 fallback 时 stdout 会混入限流/错误文本（如 429 ...），
+    # 不能再整体 json.loads；扫描出最后一个完整 JSON 对象。
+    decoder = json.JSONDecoder()
+    parsed = None
+    for i, ch in enumerate(text):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = decoder.raw_decode(text[i:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            parsed = obj
+    if parsed is None:
+        raise json.JSONDecodeError("no JSON object in output", text, 0)
+    return parsed
+
+
 def generate(paper, topics=None):
     cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
     prompt = PROMPT.format(
@@ -88,31 +125,17 @@ def generate(paper, topics=None):
         abstract=paper.get("abstract", "")[:3000],
         url=paper.get("url", ""),
     )
-    proc = subprocess.run(
-        [cli, "-p", "--output-format", "json", prompt],
-        capture_output=True, text=True, timeout=420,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError("codebuddy failed: " + proc.stderr[:300])
-    text = _extract_text(proc.stdout)
-    if text.startswith("```"):
-        text = text.split("```", 2)[1]
-        if text.lstrip().startswith("json"):
-            text = text.lstrip()[4:]
+    # 主模型 + CLI 层过载自动切替补；若调用失败或输出异常，再用替补模型重试一次
+    proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
     try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        # 偶发输出为空或格式异常，重试一次
-        proc = subprocess.run(
-            [cli, "-p", "--output-format", "json", prompt],
-            capture_output=True, text=True, timeout=420,
-        )
-        text = _extract_text(proc.stdout)
-        if text.startswith("```"):
-            text = text.split("```", 2)[1]
-            if text.lstrip().startswith("json"):
-                text = text.lstrip()[4:]
-        parsed = json.loads(text)
+        if proc.returncode != 0:
+            raise RuntimeError("codebuddy failed: " + proc.stderr[:300])
+        parsed = _parse_output(proc.stdout)
+    except Exception:
+        proc = _call_cli(cli, prompt, FALLBACK_MODEL)
+        if proc.returncode != 0:
+            raise RuntimeError("codebuddy fallback failed: " + proc.stderr[:300])
+        parsed = _parse_output(proc.stdout)
     scores = normalize_scores(parsed.get("scores"))
     return {
         "id": "paper-" + paper["id"].replace("/", "-"),
