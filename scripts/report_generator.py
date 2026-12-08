@@ -37,7 +37,7 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
   "takeaway": "一句话解读：对普通读者意味着什么，150 字以上",
   "practice_user": "给普通用户的建议：可操作的清单，150 字以上",
   "practice_dev": "给开发者的建议：可操作的技术建议，150 字以上",
-  "tags": ["从下方词表中原样选取的标签1", "标签2", "标签3"],
+  "tags": ["最贴切的中文标签1", "标签2", "标签3"],
   "scores": {{
     "importance": 4,
     "practicality": 3,
@@ -48,8 +48,8 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
   }}
 }}
 
-标签要求：tags 只能从下方词表中原样选取 2-3 个，不要自造、拆分或改写标签。
-可用词表：{tag_vocabulary}
+标签要求：tags 给 2-3 个最贴切的中文标签。优先使用下方词表中的词以保持分类稳定；若论文确实属于新主题，可以直接写一个更准确的新标签，不要硬套。
+推荐词表：{tag_vocabulary}
 
 评分标准（每项 1-5 的整数）：
 - importance 重要性：对 Agent 研究领域的推进程度
@@ -87,10 +87,11 @@ def normalize_scores(raw):
 
 
 def _normalize_tags(raw, vocab):
-    """只在受控词表内保留标签，词表外的自由标签一律丢弃。"""
+    """保留去重后的标签：新主题自动进入数据，是否成为分类由出现次数决定。"""
     tags = []
     for tag in raw or []:
-        if tag in vocab and tag not in tags:
+        tag = str(tag).strip()
+        if tag and tag not in tags:
             tags.append(tag)
     if tags:
         return tags[:3]

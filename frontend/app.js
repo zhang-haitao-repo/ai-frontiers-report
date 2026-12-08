@@ -8,7 +8,8 @@ const DIMENSIONS = {
   timeliness: '时效性',
 };
 const DIM_KEYS = Object.keys(DIMENSIONS);
-const TYPE_LABEL = { paper: '论文', blog: '博客', forum: '论坛', repo: '开源' };
+// 默认值仅作离线兜底；实际标签由 config/topics.json 经 /api/topics 下发，新增类型无需改代码
+let TYPE_LABEL = { paper: '论文', blog: '博客', forum: '论坛', repo: '开源' };
 
 const state = {
   view: 'today',
@@ -22,6 +23,7 @@ const state = {
   sort: 'latest',
   limit: 20,
   catalog: null,
+  catalogAt: 0,
   bookmarks: new Set(JSON.parse(localStorage.getItem('af-bookmarks') || '[]')),
 };
 
@@ -287,7 +289,11 @@ function bindBookmarkClicks() {
 
 // 全部解析：单一阅读面。分类不是独立页面，而是列表内的主题筛选。
 async function ensureCatalog() {
-  if (!state.catalog) state.catalog = await api('catalog');
+  // 短时缓存避免搜索时反复请求，但回到页面时失效，做到新论文自动可见
+  if (!state.catalog || Date.now() - state.catalogAt > 60000) {
+    state.catalog = await api('catalog');
+    state.catalogAt = Date.now();
+  }
   return state.catalog;
 }
 
@@ -601,6 +607,14 @@ async function init() {
   // 用户未显式选择时，跟随系统外观变化
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (!localStorage.getItem('af-theme')) applyTheme();
+  });
+  // 从配置读取类型显示名；新增类型只改配置即可，无需改前端代码
+  try {
+    const topics = await api('topics');
+    if (topics.type_labels) TYPE_LABEL = topics.type_labels;
+  } catch (e) { /* 配置接口不可用时用内置兜底 */ }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) state.catalogAt = 0;
   });
   try {
     state.reports = await api('reports');
