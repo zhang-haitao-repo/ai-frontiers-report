@@ -35,7 +35,12 @@ def main():
             print("已解析:", paper["title"][:60], flush=True)
         except Exception as exc:
             print("解析失败:", paper["id"], str(exc)[:200], flush=True)
-    report = {"date": today, "summary": build_summary(items, topics), "items": items}
+    # 合并当天已有论文（如专题手动入库的），按 id 去重，避免覆盖
+    existing = storage.load_report(today) or {"items": []}
+    seen = {i["id"] for i in existing.get("items", [])}
+    fresh = [i for i in items if i["id"] not in seen]
+    merged = existing.get("items", []) + fresh
+    report = {"date": today, "summary": build_summary(merged, topics), "items": merged}
     out_path = storage.data_dir() / (today + ".json")
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     index = storage.load_index()
