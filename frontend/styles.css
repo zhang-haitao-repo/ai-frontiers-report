@@ -343,6 +343,8 @@ button:focus:not(:focus-visible),
   padding: 24px;
 }
 .modal-inner h2 { margin: 10px 0 16px; font-size: 20px; }
+/* 弹窗内的详情不受 .card.open 控制，需单独显示 */
+.modal-inner .detail { display: block; padding: 0; border-top: 0; }
 .modal-close {
   position: absolute; top: 14px; right: 16px; width: 32px; height: 32px;
   border-radius: 7px; border: 1px solid var(--line); background: var(--surface-2);
