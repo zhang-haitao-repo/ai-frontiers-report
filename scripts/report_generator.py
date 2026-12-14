@@ -119,10 +119,11 @@ def _parse_output(stdout):
         text = text.split("```", 2)[1]
         if text.lstrip().startswith("json"):
             text = text.lstrip()[4:]
-    # 触发 fallback 时 stdout 会混入限流/错误文本（如 429 ...），
-    # 不能再整体 json.loads；扫描出最后一个完整 JSON 对象。
+    # 触发 fallback 时 stdout 会混入限流/错误文本（如 429 ...），不能整体 json.loads。
+    # 扫描所有完整 JSON 对象后，挑「最像解析报告」的那个——不能取最后一个，
+    # 因为报告末尾的 scores 本身也是合法对象，取最后一个只会得到评分字典（空壳的根因）。
     decoder = json.JSONDecoder()
-    parsed = None
+    candidates = []
     for i, ch in enumerate(text):
         if ch != "{":
             continue
@@ -131,10 +132,15 @@ def _parse_output(stdout):
         except json.JSONDecodeError:
             continue
         if isinstance(obj, dict):
-            parsed = obj
-    if parsed is None:
+            candidates.append(obj)
+    if not candidates:
         raise json.JSONDecodeError("no JSON object in output", text, 0)
-    return parsed
+
+    def report_score(o):
+        fields = ("oneline", "background", "method", "scores", "findings", "takeaway")
+        return (sum(k in o for k in fields), len(o))
+
+    return max(candidates, key=report_score)
 
 
 def generate(paper, topics=None):
