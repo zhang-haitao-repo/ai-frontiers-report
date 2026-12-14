@@ -464,6 +464,7 @@ function paperLabel(pid) {
 function specialCard(r) {
   const routes = (r.method_map || []).length;
   const papers = (r.related_papers || []).length;
+  const links = (r.method_map || []).reduce((n, m) => n + (m.links || []).length, 0);
   return `<article class="card special-card">
     <div class="special-cover">
       <div class="card-top">
@@ -474,7 +475,7 @@ function specialCard(r) {
       <h2>${esc(r.title)}</h2>
       <p class="oneline">${esc(r.summary)}</p>
       <div class="hero-stats">
-        <div class="hero-stat"><b>${papers}</b><span>核心论文</span></div>
+        <div class="hero-stat"><b>${papers || links}</b><span>${papers ? '核心论文' : '推荐资源'}</span></div>
         <div class="hero-stat"><b>${routes}</b><span>方法路线</span></div>
         <div class="hero-stat"><b>${(r.tags || []).length}</b><span>主题标签</span></div>
       </div>
@@ -488,6 +489,7 @@ function specialCard(r) {
           <div class="route-card">
             <div class="route-head"><span class="route-num">0${i + 1}</span><b>${esc(m.name)}</b></div>
             <div class="route-works">${esc(m.works || '')}</div>
+            ${(m.links || []).length ? `<div class="route-links">${m.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>` : ''}
             <p>${esc(m.detailed_desc || m.desc || '')}</p>
             <p class="route-insight">${esc(m.key_insight || '')}</p>
             <div class="route-pros"><span>优势</span>${esc(m.pros || '')}</div>

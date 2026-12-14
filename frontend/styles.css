@@ -311,6 +311,12 @@ button:focus:not(:focus-visible),
 .route-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .route-num { font-size: 12px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
 .route-works { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+.route-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.route-links a {
+  font-size: 11px; color: var(--accent); text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.route-links a:hover { color: var(--mark); }
 .route-card p { font-size: 13px; margin: 4px 0; }
 .route-insight { padding: 7px 10px; border-left: 3px solid var(--mark); background: var(--mark-wash); border-radius: 0 7px 7px 0; }
 .route-pros, .route-cons, .route-cases { font-size: 12px; margin-top: 6px; }
