@@ -61,13 +61,19 @@ def list_reports():
 
 
 def all_items():
-    """跨所有日期的全部论文，带 date 字段。"""
+    """跨所有日期的全部论文，带 date 字段；同一篇只保留最新日期的一条。"""
     items = []
+    seen = set()
     for date in load_index().get("dates", []):
         report = load_report(date)
         if not report:
             continue
         for item in report.get("items", []):
+            pid = item.get("id")
+            if pid and pid in seen:
+                continue
+            if pid:
+                seen.add(pid)
             enriched = dict(item)
             enriched["date"] = date
             items.append(enriched)

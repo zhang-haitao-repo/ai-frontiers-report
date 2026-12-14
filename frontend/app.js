@@ -79,6 +79,11 @@ function section(title, content, list) {
 }
 
 function detailHTML(item) {
+  // 极端情况下若入库了内容为空的条目，明确告知而不是只摆一个分数
+  const hasContent = item.background || item.method || item.takeaway || (item.findings || []).length;
+  if (!hasContent) {
+    return '<div class="detail"><p class="muted">这篇解析的内容尚未生成完成，暂只显示元数据和评分。</p></div>';
+  }
   const original = item.url
     ? `<a class="original" href="${esc(item.url)}" target="_blank" rel="noopener">阅读原文 ↗</a>`
     : '';

@@ -40,6 +40,9 @@ def main():
     seen = {i["id"] for i in existing.get("items", [])}
     fresh = [i for i in items if i["id"] not in seen]
     merged = existing.get("items", []) + fresh
+    if not merged:
+        print("本次没有有效解析，跳过写入，避免生成只有评分的空壳报告。", flush=True)
+        return
     report = {"date": today, "summary": build_summary(merged, topics), "items": merged}
     out_path = storage.data_dir() / (today + ".json")
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

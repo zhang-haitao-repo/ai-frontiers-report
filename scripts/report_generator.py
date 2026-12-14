@@ -74,14 +74,18 @@ def _extract_text(stdout):
 
 
 def normalize_scores(raw):
+    """只有六个维度都给出有效值才算真评分；缺失时返回 None，绝不默认填 3。"""
     scores = {}
     for dim in DIMENSIONS:
-        value = (raw or {}).get(dim, 3)
+        if dim not in (raw or {}):
+            continue
         try:
-            value = int(value)
+            value = int(raw[dim])
         except (TypeError, ValueError):
-            value = 3
+            continue
         scores[dim] = max(1, min(5, value))
+    if len(scores) != len(DIMENSIONS):
+        return None
     scores["total"] = sum(scores[d] for d in DIMENSIONS)
     return scores
 
@@ -156,6 +160,10 @@ def generate(paper, topics=None):
             raise RuntimeError("codebuddy fallback failed: " + proc.stderr[:300])
         parsed = _parse_output(proc.stdout)
     scores = normalize_scores(parsed.get("scores"))
+    # 空 JSON 或半成品输出不能再被当成有效解析写入，否则前端只剩评分
+    missing = [k for k in ("oneline", "background", "method") if not str(parsed.get(k) or "").strip()]
+    if scores is None or missing:
+        raise ValueError("模型输出缺少必要内容或有效评分：" + ", ".join(missing or ["scores"]))
     return {
         "id": "paper-" + paper["id"].replace("/", "-"),
         "type": "paper",
