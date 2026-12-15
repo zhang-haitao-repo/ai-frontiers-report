@@ -159,7 +159,38 @@
           "JAMA",
           "eLife",
           "Aging Cell"
-        ]
+        ],
+        "fallback_years": 20,
+        "fallback_track": {
+          "key": "rl_agent",
+          "label": "强化学习/Agent优化",
+          "per_day": 1,
+          "categories": [
+            "cs.LG",
+            "cs.AI",
+            "cs.MA"
+          ],
+          "keywords": [
+            "reinforcement learning",
+            "policy optimization",
+            "RLHF",
+            "agent optimization",
+            "reward model",
+            "PPO",
+            "offline reinforcement learning",
+            "multi-agent reinforcement learning",
+            "policy gradient",
+            "actor-critic"
+          ],
+          "venues": [
+            "NeurIPS",
+            "ICLR",
+            "ICML",
+            "AAAI",
+            "JMLR",
+            "IEEE TPAMI"
+          ]
+        }
       }
     ]
   },

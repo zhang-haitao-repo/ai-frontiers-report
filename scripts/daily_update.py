@@ -16,9 +16,11 @@ def build_summary(items, topics):
     if not items:
         return "今日没有符合条件的 Agent 论文，请检查选题配置或稍后重试。"
     names = "、".join(item["title"][:18] for item in items[:2])
-    tracks = (topics.get("arxiv", {}).get("tracks") or [])
-    areas = "、".join(t.get("label", "") for t in tracks if t.get("label")) or "人工智能、具身智能、长寿与健康"
-    return "今日精选近三年 %d 篇高影响力论文（%s），覆盖 %s 三个方向。以下为通俗中文深度拆解。" % (len(items), names, areas)
+    # 用实际入选的方向（含 third 篇可能降级为「强化学习/Agent优化」），而非固定配置
+    areas = "、".join(dict.fromkeys(i["track"] for i in items if i.get("track")))
+    if not areas:
+        areas = "、".join(t.get("label", "") for t in (topics.get("arxiv", {}).get("tracks") or [])) or "人工智能、具身智能、长寿与健康"
+    return "今日精选近三年 %d 篇高影响力论文（%s），覆盖 %s 方向。以下为通俗中文深度拆解。" % (len(items), names, areas)
 
 
 def main():
@@ -32,7 +34,9 @@ def main():
     items = []
     for paper in papers:
         try:
-            items.append(report_generator.generate(paper, topics))
+            item = report_generator.generate(paper, topics)
+            item["track"] = paper.get("track", "")
+            items.append(item)
             print("已解析:", paper["title"][:60], flush=True)
         except Exception as exc:
             print("解析失败:", paper["id"], str(exc)[:200], flush=True)

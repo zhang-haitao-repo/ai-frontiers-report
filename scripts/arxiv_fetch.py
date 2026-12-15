@@ -7,6 +7,7 @@
   （Semantic Scholar 引用数无 key 时限流，故不依赖外部引用数据）
 """
 import datetime
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -32,37 +33,47 @@ def _date_window(years):
     return start.strftime("%Y%m%d%H%M"), now.strftime("%Y%m%d%H%M")
 
 
-def build_query(track, topics):
+def build_query(track, topics, years=None):
     cfg = topics.get("arxiv", {})
     cats = track.get("categories") or cfg.get("categories") or ["cs.AI"]
     kws = track.get("keywords") or cfg.get("keywords") or []
-    start, end = _date_window(cfg.get("lookback_years", 3))
+    start, end = _date_window(years if years is not None else cfg.get("lookback_years", 3))
     cat_part = " OR ".join("cat:" + c for c in cats)
     kw_part = " OR ".join('all:"%s"' % k for k in kws)
     return "(%s) AND (%s) AND submittedDate:[%s TO %s]" % (cat_part, kw_part, start, end)
 
 
-def build_venue_query(track, topics):
-    """按知名 venue 名检索（arXiv all: 会搜 comment/journal_ref），作为高影响力候选源。"""
+def build_venue_query(track, topics, years=None, field="all", with_keywords=False):
+    """按知名 venue 检索作为高影响力候选源。
+
+    field="all" 搜 comment/journal_ref（适合会议/工作论文）；
+    field="jr" 只搜 journal_ref（适合期刊，配合 extended 窗口找 20 年内 Nature/Science/Cell）。
+    with_keywords=True 时同时要求命中方向关键词，避免「Nature」搜出一堆泛科学论文。
+    """
     cfg = topics.get("arxiv", {})
     venues = track.get("venues") or cfg.get("known_journals") or []
     if not venues:
         return ""
     cats = track.get("categories") or cfg.get("categories") or ["cs.AI"]
-    start, end = _date_window(cfg.get("lookback_years", 3))
+    start, end = _date_window(years if years is not None else cfg.get("lookback_years", 3))
     cat_part = " OR ".join("cat:" + c for c in cats)
-    v_part = " OR ".join('all:"%s"' % v for v in venues)
-    return "(%s) AND (%s) AND submittedDate:[%s TO %s]" % (cat_part, v_part, start, end)
+    v_part = " OR ".join('%s:"%s"' % (field, v) for v in venues)
+    parts = ["(" + cat_part + ")", "(" + v_part + ")"]
+    if with_keywords:
+        kws = track.get("keywords") or cfg.get("keywords") or []
+        parts.append("(" + " OR ".join('all:"%s"' % k for k in kws) + ")")
+    parts.append("submittedDate:[%s TO %s]" % (start, end))
+    return " AND ".join(parts)
 
 
-def _fetch_query(query, cfg, limit):
+def _fetch_query(query, cfg, limit, sort_by="submittedDate"):
     if not query:
         return []
     params = {
         "search_query": query,
         "start": 0,
         "max_results": max(20, int(limit)),
-        "sortBy": "submittedDate",
+        "sortBy": sort_by,
         "sortOrder": "descending",
     }
     resp = requests.get(ARXIV_API, params=params, timeout=40)
@@ -94,20 +105,39 @@ def _fetch_query(query, cfg, limit):
     return papers
 
 
+# 与旗舰期刊同名、但影响力低一档的子刊；命中这些时不算作 Nature/Science/Cell
+_SUBJOURNALS = {
+    "cell": ["reports", "systems", "host", "metabolism", "stem cell", "genomics"],
+    "science": ["china", "advances", "translational", "signaling", "immunology",
+                "robotics", "physical science", "computer science", "protein science",
+                "of "],
+}
+
+
 def _venue_hits(paper, venues):
-    """返回命中的知名 venue 数量，主会（非 workshop）单独加权。"""
-    text = (paper.get("comment", "") + " " + paper.get("journal_ref", "")).lower()
-    if not text.strip():
+    """返回命中的知名 venue 数量，主会（非 workshop/子刊）单独加权。
+
+    journal_ref 以期刊名开头（如 "Nature 470, 163 (2011)"）；comment 用整词匹配
+    （如 "Accepted at NeurIPS 2026"）。避免 "Cell Reports Physical Science" 被
+    当成 Cell + Science 双命中。
+    """
+    jr = (paper.get("journal_ref") or "").strip().lower()
+    cm = (paper.get("comment") or "").strip().lower()
+    if not jr and not cm:
         return 0, 0
+    all_text = jr + " " + cm
     main = 0
     any_hit = 0
     for v in venues:
-        v = v.lower()
-        if v in text:
-            any_hit += 1
-            # workshop / workshop 论文影响力通常低于主会
-            if "workshop" not in text or text.find("workshop") > text.find(v) + 40:
-                main += 1
+        vl = v.lower()
+        if vl in _SUBJOURNALS and any(b in jr for b in _SUBJOURNALS[vl]):
+            continue
+        hit = jr.startswith(vl) or re.search(r"\b%s\b" % re.escape(vl), cm) is not None
+        if not hit:
+            continue
+        any_hit += 1
+        if "workshop" not in all_text:
+            main += 1
     return any_hit, main
 
 
@@ -150,6 +180,77 @@ def _dedupe(papers):
     return out
 
 
+def _rank_window(track, topics, years, extended=False):
+    """按给定年限抓取并排序某方向的候选论文。
+
+    extended=True 时用 relevance 排序 + journal_ref venue 检索，真正挖到窗口深处的
+    期刊论文；否则按 submittedDate 取最近的论文。
+    """
+    cfg = topics.get("arxiv", {})
+    sort = "relevance" if extended else "submittedDate"
+    papers = _fetch_query(build_query(track, topics, years), cfg, 80, sort_by=sort)
+    time.sleep(1)
+    if extended:
+        papers += _fetch_query(build_venue_query(track, topics, years, field="jr", with_keywords=True), cfg, 40, sort_by=sort)
+        time.sleep(1)
+        papers += _fetch_query(build_venue_query(track, topics, years, field="all", with_keywords=True), cfg, 40, sort_by=sort)
+        time.sleep(1)
+    else:
+        papers += _fetch_query(build_venue_query(track, topics, years), cfg, 40)
+        time.sleep(1)
+    return score_papers(_dedupe(papers), track, topics)
+
+
+def _take(papers, seen_ids, chosen_ids, n, require_venue):
+    """从排序后的候选里取 n 篇；require_venue 时只取命中知名 venue 的高影响力论文。"""
+    out = []
+    for p in papers:
+        if len(out) >= n:
+            break
+        if p["id"] in seen_ids or p["id"] in chosen_ids:
+            continue
+        if require_venue and p.get("venue_hits", 0) < 1:
+            continue
+        out.append(p)
+    return out
+
+
+def _pick_track(track, topics, seen_ids, chosen_ids):
+    """为单个方向挑选论文，支持三级 fallback：窗口内高影响力 → 扩展年限 → 换方向。
+
+    返回 (chosen, ranked_for_leftovers)。带 fallback 配置的方向优先要 venue 命中
+    的高影响力论文；三级都落空时才退回窗口内最好的普通论文，保证仍有产出。
+    """
+    cfg = topics.get("arxiv", {})
+    base_years = cfg.get("lookback_years", 3)
+    take = max(1, int(track.get("per_day", 1)))
+    ranked = _rank_window(track, topics, base_years)
+    ext_years = track.get("fallback_years")
+    fb_track = track.get("fallback_track")
+
+    if not ext_years and not fb_track:
+        return _take(ranked, seen_ids, chosen_ids, take, False), ranked
+
+    chosen = _take(ranked, seen_ids, chosen_ids, take, True)  # 第一级：近 N 年高影响力
+    used = {c["id"] for c in chosen}
+    if len(chosen) < take and ext_years:  # 第二级：扩展年限（relevance 排序，挖到老论文）
+        more = _rank_window(track, topics, ext_years, extended=True)
+        added = _take(more, seen_ids, chosen_ids | used, take - len(chosen), True)
+        chosen += added
+        used |= {p["id"] for p in added}
+    if len(chosen) < take and fb_track:  # 第三级：换方向（强化学习/Agent 优化）
+        more = _rank_window(fb_track, topics, base_years)
+        added = _take(more, seen_ids, chosen_ids | used, take - len(chosen), True)
+        for p in added:
+            p["track"] = fb_track.get("label", "强化学习/Agent优化")
+        chosen += added
+        used |= {p["id"] for p in added}
+    if len(chosen) < take:  # 兜底：退回窗口内最好的普通论文，不留空
+        added = _take(ranked, seen_ids, chosen_ids | used, take - len(chosen), False)
+        chosen += added
+    return chosen, ranked
+
+
 def fetch(topics=None):
     topics = topics or storage.get_topics()
     cfg = topics.get("arxiv", {})
@@ -160,19 +261,13 @@ def fetch(topics=None):
     picks, leftovers = [], []
 
     for track in tracks:
-        papers = _fetch_query(build_query(track, topics), cfg, 80)
-        time.sleep(1)
-        papers += _fetch_query(build_venue_query(track, topics), cfg, 40)
-        time.sleep(1)
-        ranked = score_papers(_dedupe(papers), track, topics)
-        take = max(1, int(track.get("per_day", 1)))
-        chosen = [p for p in ranked
-                  if p["id"] not in seen_ids and p["id"] not in chosen_ids][:take]
+        chosen, ranked = _pick_track(track, topics, seen_ids, chosen_ids)
         for p in chosen:
-            p["track"] = track.get("label", "")
+            p.setdefault("track", track.get("label", ""))
             chosen_ids.add(p["id"])
         picks.extend(chosen)
-        leftovers.extend(ranked[len(chosen):])
+        chosen_id_set = {c["id"] for c in chosen}
+        leftovers.extend([p for p in ranked if p["id"] not in chosen_id_set])
 
     # 某方向当天没有合格候选时，用其它方向的高分候选补足每日篇数
     for p in sorted(leftovers, key=lambda x: x["score"], reverse=True):
@@ -180,7 +275,6 @@ def fetch(topics=None):
             break
         if p["id"] in seen_ids or p["id"] in chosen_ids:
             continue
-        p.setdefault("track", "综合")
         p["track"] = "综合"
         chosen_ids.add(p["id"])
         picks.append(p)
