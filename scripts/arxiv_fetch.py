@@ -1,5 +1,14 @@
-"""从 arXiv 抓取与 Agent 相关的最新论文（仅用 requests + 标准库）。"""
+"""从 arXiv 按三个方向抓取近三年、优先知名期刊/会议的高影响力论文。
+
+方向、年限、每日篇数都在 config/topics.json 的 arxiv 段配置：
+- tracks: 每个方向独立查询，各自 per_day 篇；每方向带 venues（知名 venue 列表）
+- lookback_years: 只取最近 N 年
+- 影响力用「论文 comment / journal_ref 里是否出现知名 venue」作为代理指标
+  （Semantic Scholar 引用数无 key 时限流，故不依赖外部引用数据）
+"""
+import datetime
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -10,26 +19,50 @@ sys.path.insert(0, str(ROOT / "backend"))
 import storage
 
 ATOM = "{http://www.w3.org/2005/Atom}"
+ARXIV_META = "{http://arxiv.org/schemas/atom}"
 ARXIV_API = "http://export.arxiv.org/api/query"
 
 
-def build_query(topics):
+def _date_window(years):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    try:
+        start = now.replace(year=now.year - int(years))
+    except ValueError:  # 2 月 29 日
+        start = now.replace(year=now.year - int(years), day=28)
+    return start.strftime("%Y%m%d%H%M"), now.strftime("%Y%m%d%H%M")
+
+
+def build_query(track, topics):
     cfg = topics.get("arxiv", {})
-    cats = cfg.get("categories") or ["cs.AI"]
-    kws = cfg.get("keywords") or ["agent"]
+    cats = track.get("categories") or cfg.get("categories") or ["cs.AI"]
+    kws = track.get("keywords") or cfg.get("keywords") or []
+    start, end = _date_window(cfg.get("lookback_years", 3))
     cat_part = " OR ".join("cat:" + c for c in cats)
     kw_part = " OR ".join('all:"%s"' % k for k in kws)
-    return "(%s) AND (%s)" % (cat_part, kw_part)
+    return "(%s) AND (%s) AND submittedDate:[%s TO %s]" % (cat_part, kw_part, start, end)
 
 
-def fetch(topics=None):
-    topics = topics or storage.get_topics()
+def build_venue_query(track, topics):
+    """按知名 venue 名检索（arXiv all: 会搜 comment/journal_ref），作为高影响力候选源。"""
     cfg = topics.get("arxiv", {})
+    venues = track.get("venues") or cfg.get("known_journals") or []
+    if not venues:
+        return ""
+    cats = track.get("categories") or cfg.get("categories") or ["cs.AI"]
+    start, end = _date_window(cfg.get("lookback_years", 3))
+    cat_part = " OR ".join("cat:" + c for c in cats)
+    v_part = " OR ".join('all:"%s"' % v for v in venues)
+    return "(%s) AND (%s) AND submittedDate:[%s TO %s]" % (cat_part, v_part, start, end)
+
+
+def _fetch_query(query, cfg, limit):
+    if not query:
+        return []
     params = {
-        "search_query": build_query(topics),
+        "search_query": query,
         "start": 0,
-        "max_results": max(10, int(cfg.get("max_papers_per_day", 3)) * 5),
-        "sortBy": cfg.get("sort_by", "submittedDate"),
+        "max_results": max(20, int(limit)),
+        "sortBy": "submittedDate",
         "sortOrder": "descending",
     }
     resp = requests.get(ARXIV_API, params=params, timeout=40)
@@ -55,26 +88,107 @@ def fetch(topics=None):
             "published": published,
             "url": link,
             "categories": [c.get("term", "") for c in entry.findall(ATOM + "category")],
+            "journal_ref": " ".join(entry.findtext(ARXIV_META + "journal_ref", default="").split()),
+            "comment": " ".join(entry.findtext(ARXIV_META + "comment", default="").split()),
         })
-    return filter_papers(papers, topics)
+    return papers
 
 
-def filter_papers(papers, topics):
+def _venue_hits(paper, venues):
+    """返回命中的知名 venue 数量，主会（非 workshop）单独加权。"""
+    text = (paper.get("comment", "") + " " + paper.get("journal_ref", "")).lower()
+    if not text.strip():
+        return 0, 0
+    main = 0
+    any_hit = 0
+    for v in venues:
+        v = v.lower()
+        if v in text:
+            any_hit += 1
+            # workshop / workshop 论文影响力通常低于主会
+            if "workshop" not in text or text.find("workshop") > text.find(v) + 40:
+                main += 1
+    return any_hit, main
+
+
+def score_papers(papers, track, topics):
+    """方向相关度 + 知名 venue 加权 + 近期加权，过滤无关论文。"""
     cfg = topics.get("arxiv", {})
-    kws = [k.lower() for k in cfg.get("keywords", [])]
+    kws = [k.lower() for k in track.get("keywords", [])]
+    venues = track.get("venues") or cfg.get("known_journals") or []
     excl = [k.lower() for k in cfg.get("exclude_keywords", [])]
     scored = []
     for paper in papers:
         text = (paper["title"] + " " + paper["abstract"]).lower()
-        if any(k in text for k in excl):
+        meta = (paper.get("comment", "") + " " + paper.get("journal_ref", "")).lower()
+        if any(k in text or k in meta for k in excl):
             continue
-        paper["score"] = sum(1 for k in kws if k in text)
+        hit = sum(1 for k in kws if k in text)
+        if not hit:
+            continue
+        any_hit, main_hit = _venue_hits(paper, venues)
+        year = int(paper["published"][:4]) if paper["published"][:4].isdigit() else 2020
+        recency = max(0, min(3, year - 2023))
+        # 主会 venue 权重最高，其次是任意 venue 命中，然后是方向相关度与时效
+        score = main_hit * 12 + (any_hit - main_hit) * 5 + hit + recency
+        paper["relevance"] = hit
+        paper["venue_hits"] = any_hit
+        paper["score"] = score
         scored.append(paper)
-    scored.sort(key=lambda p: p["published"], reverse=True)
-    scored.sort(key=lambda p: p["score"], reverse=True)
-    return scored[: max(1, int(cfg.get("max_papers_per_day", 3)))]
+    scored.sort(key=lambda p: (p["score"], p["published"]), reverse=True)
+    return scored
+
+
+def _dedupe(papers):
+    seen = set()
+    out = []
+    for p in papers:
+        if p["id"] in seen:
+            continue
+        seen.add(p["id"])
+        out.append(p)
+    return out
+
+
+def fetch(topics=None):
+    topics = topics or storage.get_topics()
+    cfg = topics.get("arxiv", {})
+    tracks = cfg.get("tracks", [])
+    target = max(1, int(cfg.get("max_papers_per_day", 3)))
+    seen_ids = {i.get("id") for i in storage.all_items()}
+    chosen_ids = set()
+    picks, leftovers = [], []
+
+    for track in tracks:
+        papers = _fetch_query(build_query(track, topics), cfg, 80)
+        time.sleep(1)
+        papers += _fetch_query(build_venue_query(track, topics), cfg, 40)
+        time.sleep(1)
+        ranked = score_papers(_dedupe(papers), track, topics)
+        take = max(1, int(track.get("per_day", 1)))
+        chosen = [p for p in ranked
+                  if p["id"] not in seen_ids and p["id"] not in chosen_ids][:take]
+        for p in chosen:
+            p["track"] = track.get("label", "")
+            chosen_ids.add(p["id"])
+        picks.extend(chosen)
+        leftovers.extend(ranked[len(chosen):])
+
+    # 某方向当天没有合格候选时，用其它方向的高分候选补足每日篇数
+    for p in sorted(leftovers, key=lambda x: x["score"], reverse=True):
+        if len(picks) >= target:
+            break
+        if p["id"] in seen_ids or p["id"] in chosen_ids:
+            continue
+        p.setdefault("track", "综合")
+        p["track"] = "综合"
+        chosen_ids.add(p["id"])
+        picks.append(p)
+
+    return picks[:target]
 
 
 if __name__ == "__main__":
     for paper in fetch():
-        print(paper["id"], paper["score"], paper["title"][:80])
+        print(paper.get("track", ""), paper["id"], paper["score"],
+              "venue=%d" % paper.get("venue_hits", 0), paper["title"][:70])

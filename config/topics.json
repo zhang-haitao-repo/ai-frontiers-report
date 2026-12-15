@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "管理员在此控制每日选题方向。修改后下一次自动更新生效。",
+  "description": "管理员控制每日选题：近三年、三个方向各一篇、优先知名期刊高影响力论文。修改后下一次自动更新生效。",
   "enabled": true,
   "sources": {
     "arxiv": true,
@@ -8,7 +8,12 @@
     "forums": false
   },
   "arxiv": {
-    "categories": ["cs.AI", "cs.CL", "cs.LG", "cs.MA"],
+    "categories": [
+      "cs.AI",
+      "cs.CL",
+      "cs.LG",
+      "cs.MA"
+    ],
     "keywords": [
       "agent",
       "multi-agent",
@@ -22,24 +27,157 @@
       "workflow",
       "computer use"
     ],
-    "exclude_keywords": ["survey", "position paper", "editorial"],
-    "max_papers_per_day": 1,
-    "sort_by": "submittedDate"
+    "exclude_keywords": [
+      "survey",
+      "review",
+      "position paper",
+      "editorial",
+      "systematic review",
+      "phd dissertation",
+      "dissertation"
+    ],
+    "max_papers_per_day": 3,
+    "sort_by": "submittedDate",
+    "lookback_years": 3,
+    "known_journals": [
+      "Nature",
+      "Science",
+      "Cell",
+      "Lancet",
+      "New England Journal of Medicine",
+      "PNAS",
+      "JAMA",
+      "Nature Medicine",
+      "Nature Communications",
+      "JMLR",
+      "IEEE TPAMI",
+      "NeurIPS",
+      "ICLR",
+      "ICML"
+    ],
+    "tracks": [
+      {
+        "key": "ai",
+        "label": "人工智能",
+        "per_day": 1,
+        "categories": [
+          "cs.AI",
+          "cs.CL",
+          "cs.LG",
+          "cs.MA"
+        ],
+        "keywords": [
+          "large language model",
+          "foundation model",
+          "reasoning",
+          "agent",
+          "multimodal",
+          "LLM",
+          "in-context learning",
+          "chain of thought",
+          "artificial general intelligence",
+          "language model"
+        ],
+        "venues": [
+          "NeurIPS",
+          "ICLR",
+          "ICML",
+          "AAAI",
+          "JMLR",
+          "IEEE TPAMI",
+          "ACL",
+          "EMNLP",
+          "CVPR"
+        ]
+      },
+      {
+        "key": "embodied",
+        "label": "具身智能",
+        "per_day": 1,
+        "categories": [
+          "cs.RO",
+          "cs.AI",
+          "cs.CV"
+        ],
+        "keywords": [
+          "embodied",
+          "robot",
+          "robotic",
+          "manipulation",
+          "vision-language-action",
+          "VLA",
+          "humanoid",
+          "sim-to-real",
+          "navigation",
+          "policy learning",
+          "locomotion"
+        ],
+        "venues": [
+          "CoRL",
+          "ICRA",
+          "IROS",
+          "RSS",
+          "NeurIPS",
+          "CVPR",
+          "IEEE T-RO",
+          "Autonomous Robots"
+        ]
+      },
+      {
+        "key": "longevity",
+        "label": "长寿与健康",
+        "per_day": 1,
+        "categories": [
+          "q-bio.GN",
+          "q-bio.MN",
+          "q-bio.QM",
+          "cs.LG"
+        ],
+        "keywords": [
+          "aging",
+          "longevity",
+          "lifespan",
+          "healthspan",
+          "biomarker",
+          "clinical",
+          "drug discovery",
+          "protein",
+          "genomics",
+          "ageing",
+          "senescence",
+          "degenerative"
+        ],
+        "venues": [
+          "Nature",
+          "Science",
+          "Cell",
+          "Nature Medicine",
+          "Nature Communications",
+          "PNAS",
+          "Lancet",
+          "NEJM",
+          "JAMA",
+          "eLife",
+          "Aging Cell"
+        ]
+      }
+    ]
   },
   "focus_areas": [
-    "Agent 规划与推理",
-    "工具调用与执行",
-    "记忆与上下文管理",
-    "多智能体协作",
-    "评测与基准"
-  ],
-  "tag_vocabulary": [
-    "Agent 规划与推理",
-    "工具调用与执行",
-    "记忆与上下文管理",
-    "多智能体协作",
+    "人工智能前沿",
+    "具身智能",
+    "长寿与健康",
     "评测与基准",
     "智能体基础"
+  ],
+  "tag_vocabulary": [
+    "人工智能前沿",
+    "具身智能",
+    "长寿与健康",
+    "评测与基准",
+    "智能体基础",
+    "工具调用与执行",
+    "记忆与上下文管理"
   ],
   "type_labels": {
     "paper": "论文",
