@@ -76,8 +76,27 @@ def _fetch_query(query, cfg, limit, sort_by="submittedDate"):
         "sortBy": sort_by,
         "sortOrder": "descending",
     }
-    resp = requests.get(ARXIV_API, params=params, timeout=40)
-    resp.raise_for_status()
+    headers = {"User-Agent": "ai-frontiers-report/1.0 (personal arXiv digest; contact: zht@localhost)"}
+    resp = None
+    for attempt in range(4):
+        try:
+            resp = requests.get(ARXIV_API, params=params, headers=headers, timeout=40)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                retry_after = resp.headers.get("Retry-After")
+                delay = min(60, float(retry_after)) if retry_after else 3 * (2 ** attempt)
+                print("arXiv %s，%s 秒后重试（%d/4）" % (resp.status_code, int(delay), attempt + 1), flush=True)
+                time.sleep(delay)
+                continue
+            resp.raise_for_status()
+            break
+        except requests.RequestException as exc:
+            if attempt == 3:
+                print("arXiv 请求最终失败：%s" % exc, flush=True)
+                return []
+            delay = 3 * (2 ** attempt)
+            time.sleep(delay)
+    if resp is None or not resp.ok:
+        return []
     root = ET.fromstring(resp.text)
     papers = []
     for entry in root.findall(ATOM + "entry"):
@@ -189,15 +208,15 @@ def _rank_window(track, topics, years, extended=False):
     cfg = topics.get("arxiv", {})
     sort = "relevance" if extended else "submittedDate"
     papers = _fetch_query(build_query(track, topics, years), cfg, 80, sort_by=sort)
-    time.sleep(1)
+    time.sleep(3)
     if extended:
         papers += _fetch_query(build_venue_query(track, topics, years, field="jr", with_keywords=True), cfg, 40, sort_by=sort)
-        time.sleep(1)
+        time.sleep(3)
         papers += _fetch_query(build_venue_query(track, topics, years, field="all", with_keywords=True), cfg, 40, sort_by=sort)
-        time.sleep(1)
+        time.sleep(3)
     else:
         papers += _fetch_query(build_venue_query(track, topics, years), cfg, 40)
-        time.sleep(1)
+        time.sleep(3)
     return score_papers(_dedupe(papers), track, topics)
 
 

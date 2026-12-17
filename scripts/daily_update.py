@@ -28,7 +28,10 @@ def main():
     if not topics.get("enabled", True):
         print("选题配置已禁用，跳过本次更新。")
         return
+    # 可选 --date YYYY-MM-DD 用于补跑历史日期；默认今天（北京时间）
     today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+    if len(sys.argv) >= 3 and sys.argv[1] == "--date":
+        today = sys.argv[2]
     papers = arxiv_fetch.fetch(topics)
     print("抓到 %d 篇候选论文" % len(papers))
     items = []
