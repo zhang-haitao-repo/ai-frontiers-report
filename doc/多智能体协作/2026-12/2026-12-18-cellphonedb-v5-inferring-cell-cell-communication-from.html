@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-18</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-18 研究报告</h1><p class="summary">CellPhoneDB v5：让细胞间对话的推断更精准</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>CellPhoneDB v5: inferring cell-cell communication from single-cell multiomics data</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>3</td><td>4</td><td>4</td><td>5</td><td>4</td><td>4</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">CellPhoneDB v5：让细胞间对话的推断更精准</p>
+  <h3>背景与来龙去脉</h3><p>把一块组织想象成一座城市，细胞是居民，它们靠分泌'信号分子'（配体）和接收器（受体）互相通话，协调发育、再生与免疫。这类对话一旦紊乱，就会致病。过去十年单细胞测序让我们第一次能逐个'点名'细胞，于是研究者想从每个细胞表达了哪些配体/受体，反推出谁在和谁说话。但难点卡在三处：一是'信号字典'不全不准，二是同一个受体常由多个亚基组成，缺一个亚基就失灵，早期工具把它当成单个蛋白，制造大量假阳性，三是统计方法'一刀切'，难以针对疾病与对照、分化轨迹等具体问题。更麻烦的是，蛋白丰度并不等于基因表达，光靠转录组永远有盲区。当空间转录组和染色质开放性（scATAC）数据普及后，我们终于有了'谁挨着谁''哪个开关被打开'的旁证。CellPhoneDB v5 正是在这个节点上，对字典、算法和可视化做了一次系统升级，目标是让推断从'猜'更接近'证'。</p><h3>核心思路</h3><p>核心洞察是：细胞通讯推断的准确度，首先由先验知识的质量决定，而不是由统计技巧决定。因此作者先把'字典'做扎实——忠实记录多亚基复合体和由非蛋白小分子（激素、神经递质）介导的通讯，再让推断方法可因问题而变（普通、置换检验、按差异基因定制），最后借空间位置和转录因子活性这两类'旁证'给海量候选结果去重排序。一句话：用更真实的生物学知识当底座，用多组学证据当滤网，把'谁可能说话'收窄到'谁真的在对话'。</p><h3>方法详解</h3><p>第一步，重建一本更忠实的'电话簿'。数据库收录 2,911 条人工审核的互作，其中 1,882 条是蛋白—蛋白、1,029 条由非蛋白配体介导；它把多亚基复合体当成一个团队，表达量取最弱那个亚基（类比：木桶短板决定容量），缺亚基的复合体直接判为无效，从而砍掉假阳性。对雌激素、谷氨酸、组胺这类没有基因编码的小分子，则沿合成通路追溯'最后一步的酶+转运体'来近似其丰度。
+第二步，提供三种推断算法：①简单法只算各细胞类型互作基因的平均表达，快但无统计；②统计法把细胞标签随机打乱上千次构造'零分布'再算显著性（像把人群随机洗牌，看真实配对是否显著高于偶然）；③差异表达法让用户喂入自己算好的差异基因（如疾病 vs 对照、拟时序轨迹），只保留与特定状态相关的互作。
+第三步，给结果'排优先级'：特异性评分把表达量在细胞类型间缩放到 0–10 再相乘得 0–100 分；空间微环境把分析限制在真正相邻的细胞；CellSign 则利用 212 条受体→转录因子的高特异关系，用 scATAC 推断的转录因子活性当'电话是否被接起'的证据。</p><h3>实验设置</h3><p>这不是传统 wet-lab 论文，而是一篇方法/协议论文，验证方式是'在多个真实生物场景中的应用'。作者把 v5 用到人子宫内膜对激素的反应、卵巢颗粒细胞如何分区驱动卵母细胞分化、早期妊娠滋养层侵入子宫、心脏窦房结起搏细胞与胶质细胞的突触样互作，以及重症新冠、非小细胞肺癌等队列。对比对象包括 CellChat、ICELLNET、iTALK、singleCellSignalR、NicheNet、NeuronChat 和 Giotto，并引用 Dimitrov 等 2022 年的系统基准作为背景。评测依赖先验知识与后续实验验证假设，而非新设的黄金标准；性能在 32.5 万细胞、42 种细胞类型的数据上量化。</p><h3>关键结论</h3><ul><li>数据库扩容约三分之一至 2,911 条人工审核互作：1,882 条为蛋白—蛋白（905 条由异源多聚体介导），1,029 条由非蛋白配体介导（433 条涉及复合体），并含 240 个异源多聚蛋白与 120 个非肽配体，覆盖度较上一版提升约 33%。</li><li>互作被标注方向性：2,508 条为配体—受体，242 条黏附，161 条为配体—配体/受体—受体/缝隙连接；归入 164 条功能通路（仅留至少两条互作者）。另有约 212 条高特异受体→转录因子关系，为 CellSign 提供下游证据。</li><li>速度与规模取得平衡：在 32.5 万细胞、42 类细胞、20 线程下，统计法默认约 90 分钟；抽样到 1 万细胞并评分仅约 20 分钟；而差异表达法默认约 90 秒、带评分约 200 秒，比统计法快数十倍，更适合针对性查询。</li><li>优先级工具补空白：评分把表达缩放至 0–10 再相乘成 0–100 分；CellPhoneDB v5 与 NeuronChat 是仅有的能处理非肽配体与 GPCR 的工具，而 NicheNet、iTALK 等未建模复合体结构；CellSign 用用户提供的转录因子活性而非通用调控网络，证据更直接。</li><li>应用产出可验证假设：统计法在重症新冠中筛出 15 条单核细胞因子互作；在心脏发现起搏细胞与胶质细胞意想不到的突触样互作；差异表达法定位驱动滋养层分化的配体—受体，并借微环境与 CellSign 收窄到真正邻域与下游激活的受体。</li></ul><h3>局限与争议</h3><p>作者坦承：细胞通讯由蛋白和代谢物介导，其丰度并未被直接测量，只能拿基因表达近似，而后者不反映翻译、修饰（磷酸化/糖基化）、分泌与扩散；信号特异性很大程度由复合体结构决定，同一蛋白在不同复合体中作用可能相反；辅因子（抑制或激活）功能不清，带来情境依赖的歧义；再全的字典也无法穷尽所有互作。此外作者提醒别把工具当作无目标的'结果捕捞'，要先有问题假设。我补充的边界：CellSign 只有约 212 条受体→转录因子关系，远少于已知转录因子数量，且完全依赖用户提供的活性列表质量；评分里的'最高表达=10'是数据集内相对缩放，跨数据集不可直接比较；非肽配体用'最后一步酶'近似可能错估其真实位置与浓度；本文缺少独立基准实验，验证多来自既往应用，存在循环论证风险。</p><h3>与已有工作的关系</h3><p>它站在原始 CellPhoneDB（Vento-Tormo 2018、Efremova 2020）的肩上——后者首创'人工审核互作库+多亚基复合体建模'，奠定了忠实表示生物学的路线。v5 又吸收了团队自身在子宫内膜（2021）、性腺发育（2022）、胎盘（2023）和心脏（2023）的工作，把当时散落的新方法整合进一个统一工具。它解决了前人的几类痛点：早期版本混入第三方通用蛋白互作带来假阳性，v5 改为纯人工审核；旧版只考虑蛋白配体，v5 纳入 GPCR 与非肽配体；'一刀切'统计难以定制，v5 引入差异表达法；结果太多难读，v5 加评分、微环境和 CellSign。与 NicheNet 相比，它用人工审核的受体→转录因子关系加用户转录因子活性，而非通用、未审核的调控网络；与 Giotto 不同，它在反卷积后的细胞类型层面而非未拆分的空间点层面推断。</p><h3>一句话解读</h3><p>对普通读者而言，这次升级好比给一座城市的通讯录做了更新：以前只登记'固话'（蛋白配体），现在把'短信和广播'（激素、神经递质等小分子）也收进来；还加了两项核验——'两人是否住得近'（空间微环境）和'电话是否真被接起'（转录因子活性）。这意味着我们能更可靠地画出细胞在健康与疾病中如何协作的地图，帮助研究者提出可被实验检验的药物靶点假设。但要记住它是假设生成器而非判决书：一张相互作用网络不等于因果成立，任何关键结论都仍需实验佐证。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：①先写一个具体生物学问题，别漫无目的地'钓鱼'；②按问题选方法——快速浏览用简单法，常规差异用统计法，疾病/对照或分化轨迹用差异表达法；③准备好归一化表达矩阵和细胞类型注释，核对基因 ID 格式（Ensembl/基因名/HGNC）；④用微环境文件把分析限制在相邻细胞，既降噪又提速；⑤有 scATAC 数据时开启 CellSign，把'下游开关被打开'的互作排在前面；⑥善用评分和 CellPhoneDBViz 做交互可视化与分享；⑦跑大数据前用内存估算工具估好 RAM；⑧最后务必用独立实验或互补模态验证关键互作。</p><h3>给开发者的建议</h3><p>给开发者的建议：①沿用并优化 numpy 矩阵与多线程评分（v5 已做），对超大队列默认开启几何草图抽样；②严格把关归一化——任何把 0 变成其他值的处理（如 z-scaling）都会破坏评分，应显式校验；③数据库扩展通过 transcription_factor_input.csv、uniprot_synonyms.tsv 等输入文件完成，勿改源码；④与 Scanpy/Seurat/AnnData 对象无缝衔接，输出保持长表结构便于下游绘图；⑤当前最值得补的是独立黄金标准基准与不确定性量化，以及跨数据集可比的绝对评分；⑥可探索引入蛋白组/翻译后修饰数据来缓解'表达≠蛋白'的根本局限。</p>
+  <p><a href="https://arxiv.org/abs/2311.04567v2" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
