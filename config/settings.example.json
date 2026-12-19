@@ -20,5 +20,9 @@
     "python": "/home/zht/.local/venvs/aifr-export/bin/python",
     "font": "/home/zht/.local/share/fonts/WenQuanYi.ttf",
     "doc_dir": "doc"
+  },
+  "notify": {
+    "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/填入你的webhook",
+    "feishu_secret": "填入签名校验密钥（若机器人开启了签名校验）"
   }
 }
