@@ -24,3 +24,6 @@ fi
 if $GIT log --oneline origin/main..HEAD | grep -q .; then
   $GIT -c credential.helper='store --file=/home/zht/.git-credentials' push origin main
 fi
+
+# 微信推送（Server酱）。未配置 SendKey 时脚本自行跳过；推送失败不影响报告流程
+/usr/bin/python3 scripts/notify_wechat.py "$(date +%F)" || true
