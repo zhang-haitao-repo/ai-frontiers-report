@@ -55,19 +55,19 @@ bash deploy/setup_cron.sh
 
 > 核心思路 → 背景 → 方法详解 → 实验设置 → 关键结论 → 局限与争议 → 与已有工作的关系 → 一句话解读 → 用户/开发者建议 → 6 维评分与依据 → 原文链接
 
-解析与评分由 AI 自动生成，元数据来自 arXiv API；页面明示「未人工核验」，引用具体数字须回原文核对。
+解析与评分由 AI 基于 arXiv 全文自动生成，元数据来自 arXiv API；生成后附 `claim_anchors`（章节/表号）并经 `scripts/verify_claims.py` 数字核对，评分走独立盲评 pass 并逐维记录 `score_reasons`。页面明示「未人工核验」，引用具体数字仍须回原文核对。
 
 ## 数据治理与研究者接口
 
 - **规范去重**：以 arXiv 基础编号（去 `vN`）作为 canonical key，同一论文只保留最新一份权威解析进入统计；历史解析保留在 `alternate_analyses` 与日报的 `duplicate_of` 标记中。
 - **受控词表**：`config/topics.json` 的 `tag_vocabulary` 定义规范名与别名，`backend/storage.py` 统一归一化，避免同义标签分裂。
-- **评分标准**：`config/topics.json` 的 `scoring_rubric` 给出 6 维 1/3/5 锚点与方法论说明（AI 自评，无人工校准）。
+- **评分标准**：`config/topics.json` 的 `scoring_rubric` 给出 6 维 1/3/5 锚点与方法论说明（独立盲评 pass + `score_reasons`，尚无人工 gold set 校准）。
 - **API**：`/api/catalog`、`/api/paper/<id>`、`/api/bibtex/<id>`、`/api/search?q=`、`/api/stats`、`/api/feed.xml`（RSS）、`/api/docs`（完整列表）。
 - **深链**：`#/paper/<id>`、`#/date/YYYY-MM-DD`、`#/today`、`#/all`、`#/stats`、`#/specials`。
 
 ## 数据流
 
-1. `scripts/arxiv_fetch.py` 调 arXiv API 抓近一年候选，按历史规范编号排除已收录论文
-2. `scripts/report_generator.py` 调 `codebuddy -p` 按评分锚点生成解析（禁止编造摘要外数字）
-3. `scripts/daily_update.py` 汇总写入 `data/YYYY-MM-DD.json` 并更新 `data/index.json`
+1. `scripts/arxiv_fetch.py` 调 arXiv API 抓近一年候选，按历史规范编号排除已收录论文，并抓 arXiv HTML 全文供解析与核对
+2. `scripts/report_generator.py` 基于全文生成解析与 `claim_anchors`，独立盲评 pass 产出 6 维评分与 `score_reasons`；`scripts/verify_claims.py` 核对数字与锚点
+3. `scripts/daily_update.py` 汇总写入 `data/YYYY-MM-DD.json` 并更新 `data/index.json`，兼顾跨日多样性与 track 均衡
 4. 后端读 `data/` 做规范去重、标签归一化与溯源标注后提供 API，前端 fetch 渲染
