@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,21 +46,34 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
     "reproducibility": 3,
     "impact": 4,
     "timeliness": 5
+  }},
+  "score_reasons": {{
+    "importance": "一句话说明为何给此分",
+    "practicality": "一句话说明为何给此分",
+    "readability": "一句话说明为何给此分",
+    "reproducibility": "一句话说明为何给此分",
+    "impact": "一句话说明为何给此分",
+    "timeliness": "一句话说明为何给此分"
   }}
 }}
 
-标签要求：tags 给 2-3 个最贴切的中文标签。优先使用下方词表中的词以保持分类稳定；若论文确实属于新主题，可以直接写一个更准确的新标签，不要硬套。
-推荐词表：{tag_vocabulary}
+标签要求：tags 给 2-3 个中文标签，必须从下方受控词表选择，不得自造同义词或新词，以保证分类可聚合。
+受控词表：{tag_vocabulary}
 
-评分标准（每项 1-5 的整数）：
-- importance 重要性：对 Agent 研究领域的推进程度
-- practicality 实用性：普通读者或开发者能否直接借鉴
-- readability 可读性：解释是否通俗、结构是否清楚
-- reproducibility 可复现性：论文是否给出足够细节、是否开源
-- impact 影响力：预期引用与行业影响
-- timeliness 时效性：是否切中当前热点
+事实与溯源要求：
+- 只依据上方给出的标题、作者、摘要、链接写作；严禁编造摘要中没有的实验数字、基线模型名、会议接收状态、开源仓库或引用数。
+- 关键结论尽量注明依据（如「摘要报告」「表 1」「附录」）；无法确认的数字一律不写。
+- 若摘要信息不足，用「摘要未披露」明确说明，不要猜测补全。
 
-请客观打分，不要全给满分。内容要有深度、有细节、有批判性，不是宣传稿。"""
+评分锚点（每项 1-5 整数，总分 30）：
+- importance 重要性：1=增量工程改动；3=扎实改进；5=提出新问题或新范式
+- practicality 实用性：1=纯理论不可落地；3=可复现但条件强；5=给出可直接使用的工具/配方/清单
+- readability 可读性（评解析质量）：1=术语堆砌；3=结构完整但需背景；5=无基础读者可顺畅读懂
+- reproducibility 可复现性：1=细节缺失且无代码；3=主要设置齐备；5=代码/数据/种子/评测脚本齐备
+- impact 影响力：1=影响限于单一小场景；3=子领域稳定采用；5=顶会/顶刊或广泛复用为基线
+- timeliness 时效性：同时考虑发表新颖度与当前相关性；1=陈旧且被取代；3=经典参照；5=近一年新作且切中热点
+
+请客观打分，不要全给满分，并在 score_reasons 中逐项给出简短依据。内容要有深度、有细节、有批判性，不是宣传稿。"""
 
 
 def _extract_text(stdout):
@@ -91,15 +105,25 @@ def normalize_scores(raw):
 
 
 def _normalize_tags(raw, vocab):
-    """保留去重后的标签：新主题自动进入数据，是否成为分类由出现次数决定。"""
+    """把模型输出映射到受控词表，避免同义标签分裂。"""
+    aliases = {}
+    for entry in vocab or []:
+        if isinstance(entry, str):
+            names = [entry]
+        elif isinstance(entry, dict) and entry.get("name"):
+            names = [entry["name"]] + list(entry.get("aliases") or [])
+        else:
+            continue
+        for name in names:
+            aliases[str(name).strip().lower()] = names[0].strip()
     tags = []
     for tag in raw or []:
-        tag = str(tag).strip()
-        if tag and tag not in tags:
-            tags.append(tag)
+        name = aliases.get(str(tag).strip().lower())
+        if name and name not in tags:
+            tags.append(name)
     if tags:
         return tags[:3]
-    fallback = "智能体基础" if "智能体基础" in vocab else vocab[0]
+    fallback = "智能体基础" if "智能体基础" in aliases else (aliases.get("人工智能前沿") or "智能体基础")
     return [fallback]
 
 
@@ -147,12 +171,16 @@ def generate(paper, topics=None):
     cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
     topics = topics or {}
     vocab = topics.get("tag_vocabulary") or topics.get("focus_areas") or ["Agent"]
+    vocab_labels = [
+        e["name"] if isinstance(e, dict) and e.get("name") else str(e)
+        for e in vocab
+    ]
     prompt = PROMPT.format(
         title=paper["title"],
         authors=", ".join(paper.get("authors", [])[:5]),
         abstract=paper.get("abstract", "")[:3000],
         url=paper.get("url", ""),
-        tag_vocabulary="、".join(vocab),
+        tag_vocabulary="、".join(vocab_labels),
     )
     # 主模型 + CLI 层过载自动切替补；若调用失败或输出异常，再用替补模型重试一次
     proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
@@ -172,6 +200,7 @@ def generate(paper, topics=None):
         raise ValueError("模型输出缺少必要内容或有效评分：" + ", ".join(missing or ["scores"]))
     return {
         "id": "paper-" + paper["id"].replace("/", "-"),
+        "canonical_id": storage.canonical_id(paper["id"]),
         "type": "paper",
         "title": paper["title"],
         "source": "arXiv:" + ", ".join(paper.get("categories", [])[:2]),
@@ -193,7 +222,11 @@ def generate(paper, topics=None):
         "practice_user": parsed.get("practice_user", ""),
         "practice_dev": parsed.get("practice_dev", ""),
         "practice": parsed.get("practice_user", parsed.get("practice", "")),
+        "score_reasons": parsed.get("score_reasons") or {},
         "tags": _normalize_tags(parsed.get("tags"), vocab),
+        "verification": "auto",
+        "metadata_source": "arXiv API",
+        "generated_at": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d"),
     }
 
 

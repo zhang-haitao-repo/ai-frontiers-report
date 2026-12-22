@@ -51,15 +51,23 @@ bash deploy/setup_cron.sh
 
 ## 内容标准
 
-每条解析 500 字以上，中文、通用词汇，结构固定：
+每条解析 2000-2500 字，中文、通用词汇，结构化字段完整：
 
-> 背景 → 核心方法 → 关键结论 → 一句话解读 → 实践建议 → 原文链接
+> 核心思路 → 背景 → 方法详解 → 实验设置 → 关键结论 → 局限与争议 → 与已有工作的关系 → 一句话解读 → 用户/开发者建议 → 6 维评分与依据 → 原文链接
 
-目的是让非专业读者也能看懂，而不是堆术语。
+解析与评分由 AI 自动生成，元数据来自 arXiv API；页面明示「未人工核验」，引用具体数字须回原文核对。
+
+## 数据治理与研究者接口
+
+- **规范去重**：以 arXiv 基础编号（去 `vN`）作为 canonical key，同一论文只保留最新一份权威解析进入统计；历史解析保留在 `alternate_analyses` 与日报的 `duplicate_of` 标记中。
+- **受控词表**：`config/topics.json` 的 `tag_vocabulary` 定义规范名与别名，`backend/storage.py` 统一归一化，避免同义标签分裂。
+- **评分标准**：`config/topics.json` 的 `scoring_rubric` 给出 6 维 1/3/5 锚点与方法论说明（AI 自评，无人工校准）。
+- **API**：`/api/catalog`、`/api/paper/<id>`、`/api/bibtex/<id>`、`/api/search?q=`、`/api/stats`、`/api/feed.xml`（RSS）、`/api/docs`（完整列表）。
+- **深链**：`#/paper/<id>`、`#/date/YYYY-MM-DD`、`#/today`、`#/all`、`#/stats`、`#/specials`。
 
 ## 数据流
 
-1. `scripts/arxiv_fetch.py` 调 arXiv API 抓最近论文
-2. `scripts/report_generator.py` 调 `codebuddy -p` 生成解析
+1. `scripts/arxiv_fetch.py` 调 arXiv API 抓近一年候选，按历史规范编号排除已收录论文
+2. `scripts/report_generator.py` 调 `codebuddy -p` 按评分锚点生成解析（禁止编造摘要外数字）
 3. `scripts/daily_update.py` 汇总写入 `data/YYYY-MM-DD.json` 并更新 `data/index.json`
-4. 后端读 `data/` 提供 API，前端 fetch 渲染
+4. 后端读 `data/` 做规范去重、标签归一化与溯源标注后提供 API，前端 fetch 渲染

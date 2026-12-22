@@ -1,11 +1,28 @@
 {
-  "version": 1,
-  "description": "管理员控制每日选题：近三年、三个方向各一篇、优先知名期刊高影响力论文。修改后下一次自动更新生效。",
+  "version": 2,
+  "description": "管理员控制每日选题：近一年新论文为主、三个方向各一篇、优先知名期刊/会议；历史论文由去重键拦截，不再重复入库。修改后下一次自动更新生效。",
   "enabled": true,
   "sources": {
     "arxiv": true,
     "blogs": false,
-    "forums": false
+    "forums": false,
+    "repos": false,
+    "engineering_blogs": false
+  },
+  "selection_pools": {
+    "recent_papers": {
+      "enabled": true,
+      "lookback_years": 1,
+      "note": "主池：近一年 arXiv 新论文，按方向配额与知名 venue 加权"
+    },
+    "classics": {
+      "enabled": true,
+      "note": "经典回溯池：需人工编辑精选，不与每日新论文混排，避免同一老论文反复入选"
+    },
+    "engineering_signals": {
+      "enabled": false,
+      "note": "工程信号池：开源仓库/技术博客/benchmark 榜单，启用后可纳入每日选题"
+    }
   },
   "arxiv": {
     "categories": [
@@ -28,17 +45,19 @@
       "computer use"
     ],
     "exclude_keywords": [
-      "survey",
-      "review",
-      "position paper",
       "editorial",
-      "systematic review",
       "phd dissertation",
       "dissertation"
     ],
+    "document_type_policy": {
+      "allow_surveys": true,
+      "survey_score_penalty": 6,
+      "note": "综述与立场文提供研究地图，允许入选但不压过原创研究"
+    },
     "max_papers_per_day": 3,
     "sort_by": "submittedDate",
-    "lookback_years": 3,
+    "lookback_years": 1,
+    "max_age_days": 365,
     "known_journals": [
       "Nature",
       "Science",
@@ -202,14 +221,68 @@
     "智能体基础"
   ],
   "tag_vocabulary": [
-    "人工智能前沿",
-    "具身智能",
-    "长寿与健康",
-    "评测与基准",
-    "智能体基础",
-    "工具调用与执行",
-    "记忆与上下文管理"
+    {"name": "人工智能前沿", "aliases": ["AI前沿", "前沿模型"], "dimension": "应用领域"},
+    {"name": "具身智能", "aliases": ["机器人", "Embodied AI"], "dimension": "应用领域"},
+    {"name": "长寿与健康", "aliases": ["医疗健康", "生物医学", "生物信息学"], "dimension": "应用领域"},
+    {"name": "智能体基础", "aliases": ["AI智能体", "智能体架构", "生成式智能体", "Agent基础"], "dimension": "能力维度"},
+    {"name": "评测与基准", "aliases": ["基准测试", "Benchmark", "评估"], "dimension": "评测类型"},
+    {"name": "工具调用与执行", "aliases": ["工具调用", "工具使用", "计算机操作", "工具与执行"], "dimension": "能力维度"},
+    {"name": "记忆与上下文管理", "aliases": ["长期记忆", "记忆管理", "记忆机制", "智能体记忆", "上下文管理", "虚拟内存", "长上下文"], "dimension": "能力维度"},
+    {"name": "Agent 规划与推理", "aliases": ["规划与推理", "推理规划", "任务规划"], "dimension": "能力维度"},
+    {"name": "多智能体协作", "aliases": ["多智能体", "潜在通信", "社会模拟"], "dimension": "能力维度"},
+    {"name": "视觉与多模态感知", "aliases": ["视觉强化学习", "目标检测", "多模态感知", "多模态搜索"], "dimension": "能力维度"},
+    {"name": "强化学习", "aliases": ["策略优化", "RLHF", "视觉语言动作"], "dimension": "能力维度"},
+    {"name": "生物信息学工具", "aliases": ["生物信息工具", "单细胞多组学", "细胞通讯推断"], "dimension": "应用领域"},
+    {"name": "人机交互", "aliases": ["UI设计", "人机协同", "说服与谈判评测"], "dimension": "应用领域"}
   ],
+  "tag_dimensions": {
+    "能力维度": ["智能体基础", "工具调用与执行", "记忆与上下文管理", "Agent 规划与推理", "多智能体协作", "视觉与多模态感知", "强化学习"],
+    "应用领域": ["人工智能前沿", "具身智能", "长寿与健康", "生物信息学工具", "人机交互"],
+    "评测类型": ["评测与基准"]
+  },
+  "scoring_rubric": {
+    "version": "1.0",
+    "scale": "每项 1-5 整数，总分 30",
+    "methodology": "由生成解析的同一 LLM 依据下列锚点自评；目前尚无人工 gold set 与评分者间一致性检验，分值仅作阅读优先级参考，不构成学术评价。",
+    "dimensions": [
+      {
+        "key": "importance",
+        "label": "重要性",
+        "desc": "对 Agent 研究范式的推进程度",
+        "anchors": {"1": "增量工程改动，无新洞见", "3": "在既有框架上给出扎实改进", "5": "提出新问题或新范式，影响后续研究方向"}
+      },
+      {
+        "key": "practicality",
+        "label": "实用性",
+        "desc": "普通读者或开发者能否直接借鉴",
+        "anchors": {"1": "仅有理论推演，无法落地", "3": "方法可复现但需较强条件", "5": "给出可直接使用的工具、配方或清单"}
+      },
+      {
+        "key": "readability",
+        "label": "可读性",
+        "desc": "解析是否通俗、结构是否清楚（评价解析质量，非论文本身）",
+        "anchors": {"1": "术语堆砌、逻辑跳跃", "3": "结构完整但部分段落需背景知识", "5": "类比贴切、无基础读者可顺畅读懂"}
+      },
+      {
+        "key": "reproducibility",
+        "label": "可复现",
+        "desc": "论文是否给出足够实验细节、代码/数据是否开源",
+        "anchors": {"1": "关键细节缺失且无代码", "3": "有主要设置但缺部分实现或数据", "5": "代码、数据、种子与评测脚本齐备"}
+      },
+      {
+        "key": "impact",
+        "label": "影响力",
+        "desc": "预期引用与行业影响（含 venue 与采用度）",
+        "anchors": {"1": "影响限于单一小场景", "3": "在子领域有稳定引用或采用", "5": "顶会/顶刊或已被广泛复用为基线"}
+      },
+      {
+        "key": "timeliness",
+        "label": "时效性",
+        "desc": "同时考虑发表新颖度与当前相关性（3 年内新作为高，经典工作按当下热度折算）",
+        "anchors": {"1": "陈旧且已被后续工作取代", "3": "经典但仍是重要参照", "5": "近一年新作且切中当前热点"}
+      }
+    ]
+  },
   "type_labels": {
     "paper": "论文",
     "blog": "博客",
@@ -217,5 +290,5 @@
     "repo": "开源"
   },
   "language": "zh-CN",
-  "depth": "500 字以上深度拆解，使用通用词汇，确保普通读者能轻易看懂"
+  "depth": "2000-2500 字深度拆解，使用通用词汇，确保普通读者能轻易看懂"
 }

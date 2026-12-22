@@ -161,25 +161,43 @@ def _venue_hits(paper, venues):
 
 
 def score_papers(papers, track, topics):
-    """方向相关度 + 知名 venue 加权 + 近期加权，过滤无关论文。"""
+    """方向相关度 + 知名 venue 加权 + 近期加权，过滤无关论文与过旧论文。"""
     cfg = topics.get("arxiv", {})
     kws = [k.lower() for k in track.get("keywords", [])]
     venues = track.get("venues") or cfg.get("known_journals") or []
     excl = [k.lower() for k in cfg.get("exclude_keywords", [])]
+    policy = cfg.get("document_type_policy") or {}
+    survey_penalty = int(policy.get("survey_score_penalty", 0)) if policy.get("allow_surveys", True) else 999
+    max_age_days = cfg.get("max_age_days")
+    if max_age_days:
+        cutoff_date = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=int(max_age_days))).date()
+    else:
+        cutoff_date = None
     scored = []
     for paper in papers:
         text = (paper["title"] + " " + paper["abstract"]).lower()
         meta = (paper.get("comment", "") + " " + paper.get("journal_ref", "")).lower()
         if any(k in text or k in meta for k in excl):
             continue
+        if cutoff_date:
+            try:
+                pub = datetime.date.fromisoformat(paper["published"][:10])
+            except ValueError:
+                continue
+            if pub < cutoff_date:
+                continue
         hit = sum(1 for k in kws if k in text)
         if not hit:
             continue
         any_hit, main_hit = _venue_hits(paper, venues)
         year = int(paper["published"][:4]) if paper["published"][:4].isdigit() else 2020
         recency = max(0, min(3, year - 2023))
+        is_survey = any(k in (paper.get("comment", "") + " " + paper["title"]).lower()
+                        for k in ("survey", "review", "position paper"))
         # 主会 venue 权重最高，其次是任意 venue 命中，然后是方向相关度与时效
         score = main_hit * 12 + (any_hit - main_hit) * 5 + hit + recency
+        if is_survey:
+            score -= survey_penalty
         paper["relevance"] = hit
         paper["venue_hits"] = any_hit
         paper["score"] = score
@@ -189,12 +207,14 @@ def score_papers(papers, track, topics):
 
 
 def _dedupe(papers):
+    """按 arXiv 规范编号去重（v1/v2 视为同一篇）。"""
     seen = set()
     out = []
     for p in papers:
-        if p["id"] in seen:
+        key = storage.canonical_id(p["id"])
+        if key in seen:
             continue
-        seen.add(p["id"])
+        seen.add(key)
         out.append(p)
     return out
 
@@ -221,12 +241,13 @@ def _rank_window(track, topics, years, extended=False):
 
 
 def _take(papers, seen_ids, chosen_ids, n, require_venue):
-    """从排序后的候选里取 n 篇；require_venue 时只取命中知名 venue 的高影响力论文。"""
+    """从排序后的候选里取 n 篇；按规范编号排除历史已收录论文。"""
     out = []
     for p in papers:
         if len(out) >= n:
             break
-        if p["id"] in seen_ids or p["id"] in chosen_ids:
+        key = storage.canonical_id(p)
+        if key in seen_ids or key in chosen_ids:
             continue
         if require_venue and p.get("venue_hits", 0) < 1:
             continue
@@ -251,19 +272,19 @@ def _pick_track(track, topics, seen_ids, chosen_ids):
         return _take(ranked, seen_ids, chosen_ids, take, False), ranked
 
     chosen = _take(ranked, seen_ids, chosen_ids, take, True)  # 第一级：近 N 年高影响力
-    used = {c["id"] for c in chosen}
+    used = {storage.canonical_id(c) for c in chosen}
     if len(chosen) < take and ext_years:  # 第二级：扩展年限（relevance 排序，挖到老论文）
         more = _rank_window(track, topics, ext_years, extended=True)
         added = _take(more, seen_ids, chosen_ids | used, take - len(chosen), True)
         chosen += added
-        used |= {p["id"] for p in added}
+        used |= {storage.canonical_id(p) for p in added}
     if len(chosen) < take and fb_track:  # 第三级：换方向（强化学习/Agent 优化）
         more = _rank_window(fb_track, topics, base_years)
         added = _take(more, seen_ids, chosen_ids | used, take - len(chosen), True)
         for p in added:
             p["track"] = fb_track.get("label", "强化学习/Agent优化")
         chosen += added
-        used |= {p["id"] for p in added}
+        used |= {storage.canonical_id(p) for p in added}
     if len(chosen) < take:  # 兜底：退回窗口内最好的普通论文，不留空
         added = _take(ranked, seen_ids, chosen_ids | used, take - len(chosen), False)
         chosen += added
@@ -275,7 +296,7 @@ def fetch(topics=None):
     cfg = topics.get("arxiv", {})
     tracks = cfg.get("tracks", [])
     target = max(1, int(cfg.get("max_papers_per_day", 3)))
-    seen_ids = {i.get("id") for i in storage.all_items()}
+    seen_ids = {storage.canonical_id(i) for i in storage.all_items()}
     chosen_ids = set()
     picks, leftovers = [], []
 
@@ -283,19 +304,19 @@ def fetch(topics=None):
         chosen, ranked = _pick_track(track, topics, seen_ids, chosen_ids)
         for p in chosen:
             p.setdefault("track", track.get("label", ""))
-            chosen_ids.add(p["id"])
+            chosen_ids.add(storage.canonical_id(p))
         picks.extend(chosen)
-        chosen_id_set = {c["id"] for c in chosen}
-        leftovers.extend([p for p in ranked if p["id"] not in chosen_id_set])
+        chosen_id_set = {storage.canonical_id(c) for c in chosen}
+        leftovers.extend([p for p in ranked if storage.canonical_id(p) not in chosen_id_set])
 
     # 某方向当天没有合格候选时，用其它方向的高分候选补足每日篇数
     for p in sorted(leftovers, key=lambda x: x["score"], reverse=True):
         if len(picks) >= target:
             break
-        if p["id"] in seen_ids or p["id"] in chosen_ids:
+        if storage.canonical_id(p) in seen_ids or storage.canonical_id(p) in chosen_ids:
             continue
         p["track"] = "综合"
-        chosen_ids.add(p["id"])
+        chosen_ids.add(storage.canonical_id(p))
         picks.append(p)
 
     return picks[:target]

@@ -121,7 +121,7 @@ button:focus:not(:focus-visible),
 }
 .tabbar::-webkit-scrollbar { display: none; }
 .tab {
-  flex: none; min-height: 36px;
+  flex: none; min-height: 44px;
   padding: 7px 15px; border-radius: 8px;
   border: 1px solid transparent; background: transparent; color: var(--ink-2);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
@@ -161,7 +161,7 @@ button:focus:not(:focus-visible),
 .filter-label { font-size: 12px; color: var(--ink-2); font-weight: 600; }
 .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
-  min-height: 30px; padding: 5px 12px; border-radius: 8px;
+  min-height: 44px; padding: 8px 12px; border-radius: 8px;
   font: inherit; font-size: 12px; cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
   transition: background .15s, color .15s, border-color .15s;
@@ -183,8 +183,10 @@ button:focus:not(:focus-visible),
 }
 .card:hover { border-color: var(--accent); }
 .card.open { border-color: var(--accent); }
-.card-head { padding: 16px 19px; cursor: pointer; }
+.card-head { padding: 16px 19px; }
+.card-toggle { cursor: pointer; border-radius: 8px; outline-offset: 2px; }
 .card-head:hover { background: var(--surface-2); }
+.card-toggle:focus-visible { outline: 2px solid var(--accent); }
 .card-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
 .badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
@@ -209,7 +211,7 @@ button:focus:not(:focus-visible),
 }
 .card-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .save-btn {
-  min-height: 30px; padding: 5px 11px; font: inherit;
+  min-height: 44px; padding: 8px 11px; font: inherit;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
   border-radius: 7px; font-size: 12px; cursor: pointer;
 }
@@ -250,7 +252,7 @@ button:focus:not(:focus-visible),
 .count { color: var(--ink-2); font-size: 12px; font-weight: 400; }
 .archive-list, .bookmark-list { display: grid; gap: 3px; }
 .archive-item, .bookmark-item {
-  min-height: 30px; display: flex; align-items: center;
+  min-height: 44px; display: flex; align-items: center;
   padding: 5px 9px; border-radius: 7px; cursor: pointer; font-size: 12px;
 }
 .archive-item:hover, .bookmark-item:hover { background: var(--accent-wash); color: var(--accent); }
@@ -267,7 +269,7 @@ button:focus:not(:focus-visible),
 .chip .count { margin-left: 3px; }
 .filter-hint { font-size: 11px; color: var(--ink-2); }
 .more-btn {
-  display: block; width: 100%; min-height: 40px; margin-top: 14px;
+  display: block; width: 100%; min-height: 44px; margin-top: 14px;
   border: 1px dashed var(--line); border-radius: var(--radius);
   background: var(--surface); color: var(--accent);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
@@ -390,4 +392,67 @@ button:focus:not(:focus-visible),
 @media (prefers-contrast: more) {
   :root { --ink-2: var(--ink); --line: #8b95a5; }
   [data-theme="dark"] { --ink-2: var(--ink); --line: #667085; }
+}
+
+/* ---------- 溯源、版本历史、评分标准与引用 ---------- */
+.badge.auto { background: var(--mark-wash); color: var(--mark); }
+.badge.ok   { background: var(--blog-bg); color: var(--blog-ink); }
+.badge.warn { background: var(--forum-bg); color: var(--forum-ink); }
+.badge.dup  {
+  background: var(--forum-bg); color: var(--forum-ink);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+
+.provenance-box {
+  padding: 12px 14px; margin-top: 14px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2);
+}
+.provenance-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.provenance-box p { margin: 7px 0 0; font-size: 12px; }
+.meta-grid {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px;
+  font-size: 12px; color: var(--ink-2);
+}
+
+.section.fold { border-top: 1px solid var(--line); padding-top: 10px; }
+.section.fold summary {
+  cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ink-2);
+  letter-spacing: .3px; list-style-position: inside;
+}
+.section.fold summary:hover { color: var(--accent); }
+.section.fold[open] summary { margin-bottom: 8px; color: var(--ink); }
+
+.detail-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+.copy-btn {
+  min-height: 44px; padding: 8px 11px; font: inherit; font-size: 12px;
+  border: 1px solid var(--line); border-radius: 7px; cursor: pointer;
+  background: var(--surface-2); color: var(--ink-2);
+}
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+.rubric-link { font-size: 12px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.original { margin-top: 0; margin-left: auto; }
+.version-list { display: grid; gap: 6px; padding-left: 20px; font-size: 12px; }
+.version-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.version-list a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+.tag-group + .tag-group { margin-top: 12px; }
+.tag-group h4 { margin: 0 0 6px; font-size: 12px; color: var(--ink-2); }
+
+.table-wrap { overflow-x: auto; }
+.rubric-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rubric-table th, .rubric-table td {
+  text-align: left; padding: 9px 10px; vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.rubric-table th { color: var(--ink-2); font-weight: 700; }
+.rubric-table td:first-child { min-width: 180px; }
+
+.panel a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .original { margin-left: 0; }
+  .detail-actions { gap: 8px; }
 }
