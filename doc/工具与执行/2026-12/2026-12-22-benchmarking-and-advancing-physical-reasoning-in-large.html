@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-22</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-22 研究报告</h1><p class="summary">给通用大模型配工具，能当机器人物理脑</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Benchmarking and Advancing Physical Reasoning in Large Language Models Through Agents</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>3</td><td>3</td><td>4</td><td>2</td><td>3</td><td>5</td><td><b>20/30</b></td></tr></table>
+  <p class="oneline">给通用大模型配工具，能当机器人物理脑</p>
+  <h3>背景与来龙去脉</h3><p>机器人要抓杯子、倒水、搬箱子，先得预判物体怎么动：推一下是滑走还是翻倒，夹多紧才不会捏碎或滑落。这种常识人靠生活经验攒出来，大模型却主要靠文字训练，没在真实接触力和摩擦里摔过跟头。早期物理评测多是选择题和课本公式，很少同时要求运动判断、数值结果和机器人可执行的动作约束；前人补足这块往往要么专门微调模型，泛化差，要么搭昂贵仿真器，换个物体就得重调参数。近两年推理模型与工具调用成熟，出现了新路子：不做物理专项训练，只靠提示、检索和代码这类外部脚手架，看通用模型能否充当机器人的物理推理引擎。这正是本文的问题，也是具身智能落地时最现实的一问：通用大脑能不能直接上岗，还是必须配一套外部工具才算可靠，这决定软件栈怎么搭。</p><h3>核心思路</h3><p>核心洞察有两层：一是不必把物理常识训进参数，把大模型当总调度，外接公式知识库、分步推导模板和Python解释器，让它像工程师一样查公式、列式子、算数值、做验算，零训练也能拿到约八成数值正确率；二是评分表本身会把用了工具当加分项，必须另算去掉工具分的纯净成绩才看得出真本事，结果一算，混合架构和只会写Python的对手几乎打平。</p><h3>方法详解</h3><p>第一步建题定标：200道题覆盖抓取与移动相关的十个物理领域，分三档难度、四种作答形式（选择、定性运动预测如滑还是翻、带单位数值、给机器人的分步指令）。标准答案来自经典力学或热力学解析解，而非仿真器或众包，并人工核对单位和极限情形，如摩擦为零时结论是否成立。
+第二步搭脚手架：九个架构中七个计分，从单次提问、显式五步思维链，到2.16万条公式常数库的检索增强、沙箱Python执行，以及PyBullet仿真参照。压轴的混合体走六步：列已知量与单位、检索公式、符号推导、把易错算术交给Python、量级与极限验算、输出结构化结果并打[RAG][PY]标记。比如判断推箱子会滑还是翻，它得同时查静摩擦系数与倾覆力矩条件，不能凭语感猜。
+第三步拆开打分：总分＝数值20%＋运动判断15%＋可见推理40%＋工具使用25%，再扣执行失败与格式错误；数值按相对误差计分，误差≤5%满分；可见推理按公式、单位、分步、中间算术与验算核查。关键设计是推理权重高于答案本身，因为蒙对数字对机器人价值有限；代价是隐藏推理与无权用工具的模型吃亏，故另报去工具分成绩。</p><h3>实验设置</h3><p>自建200题，十领域题量从7题（旋转与力矩）到40题（力学与运动），三级难度占158题、一级仅4题。九个架构中七个计分：六个LLM智能体（GPT-4o、GPT-5.1/5）加PyBullet仿真参照；AutoGen辩论组因上下文传递出错仅8/200题可用而被剔除，少样本组未进最终评测。每个智能体只跑一遍，共1400条预测、约18小时，无重复试验与置信区间，报告综合分与去工具分，并按类别拆分。</p><h3>关键结论</h3><ul><li>混合体总分0.676、去工具分0.685，裸问基线仅0.157/0.205，约4.3倍；但同用GPT-4o的思维链只把推理分从0.112抬到0.620，数值分0.264→0.284。</li><li>混合体对Python单体的领先只有0.018（0.676对0.658），且全部来自工具分：去掉该项后两者0.685对0.682基本打平，无证据表明检索叠加代码优于只用代码。</li><li>检索有独立贡献：同为GPT-5.1，加检索后数值分0.685→0.811、运动分0.570→0.648；检索成功率92%，Python在78%题目中被调用，脚本中位数12行。</li><li>反直觉的是，最强两智能体最容易的竟是全为三级的多步问题（0.776/0.780），最难是安全边缘情形（0.573/0.578）、夹持力（0.633/0.637）与弹性形变（0.638/0.625）。</li><li>错误结构也变了：基线错因是选错公式42%、算术31%、单位18%；工具增强后65%变成漏掉隐含约束如动摩擦或扭矩上限，瓶颈已从会不会算转向有没有看清题目边界，而非算不准。</li></ul><h3>局限与争议</h3><p>作者承认：题目、提示与知识库均未公开，无法复现；全部单次运行，0.018的差距未必盖得住噪声；模型与技术混杂，A1/A3用GPT-4o而A2/A6/A9用GPT-5.1，且只测单一厂商；158/200题是三级难度；权重主观且偏爱工具与可见推导，隐藏推理的A2数值分0.685却总分0.278；无真机与人类基线；多智能体组是工程故障，属无结论。补充一点：给可见推导四成权重等于把格式合规当能力，而机器人只关心动作是否安全。</p><h3>与已有工作的关系</h3><p>论文站在几条成熟路线的交汇处：思维链让模型写出推导，程序辅助推理把算术外包给解释器，检索增强把公式常数塞进上下文，多智能体辩论与物理仿真代表复核和真算。前人多单独验证一招，或只测课本问答；本文把招式放进同一套机器人操作题库横比，并指出工具单列打分后，混合架构的领先会凭空消失。它延续不微调、靠脚手架的路线，却给出克制结论——检索叠加代码未见协同。</p><h3>一句话解读</h3><p>最值得带走的是两句话。第一，大模型并非天生懂物理，但配好查公式、列推导、算数值、做验算的流程后，纸面物理题能做得不错，数值正确率约八成。第二，真正容易出事的不是算错加减乘除，而是漏掉没明说的约束：夹爪力超限会捏碎杯子，忽略摩擦会让箱子滑走，按刚体假设会压坏软零件。榜单总分也要看成分，0.018的领先可能只是评分规则送的。</p><h3>给普通用户的建议</h3><p>可操作清单：一、解物理或工程题时，强制按已知量与单位、假设、公式、分步计算、量级和极限验算输出，别直接要答案；二、凡涉及数字都让它写代码或用计算器复核，别信心算；三、把约束写全（最大夹持力、摩擦系数、安全距离、材料是否可变形），并追问漏了哪些隐含约束；四、做反向检验，如摩擦为零时结论是否成立；五、看AI榜单先问是否多次运行、有无去掉工具加分、题目是否公开。</p><h3>给开发者的建议</h3><p>技术建议：一、评测把答案正确率、过程合规性和工具调用拆开报，做同底座消融，多种子重复跑并报置信区间；二、把算术交给沙箱解释器，知识库聚焦公式、常数与约束条件，混合方案用去工具分验证协同；三、开源题库与知识库，补入传感噪声、未建模摩擦与机械柔顺性；四、多智能体先修好状态传递；五、真机前做安全约束硬校验，别把文本推理直接当控制器。</p>
+  <p><a href="https://arxiv.org/abs/2612.25837v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

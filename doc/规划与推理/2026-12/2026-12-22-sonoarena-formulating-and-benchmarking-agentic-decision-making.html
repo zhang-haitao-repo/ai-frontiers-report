@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-22</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-22 研究报告</h1><p class="summary">超声AI的关键不是会看图，而是会决定扫哪里</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>SonoArena: Formulating and Benchmarking Agentic Decision-Making in Ultrasound Examination</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>3</td><td>4</td><td>4</td><td>4</td><td>5</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">超声AI的关键不是会看图，而是会决定扫哪里</p>
+  <h3>背景与来龙去脉</h3><p>超声 AI 多年来的主线是给一张现成图像判读良恶性或生成报告，默认『图已经拍好了』，把医生手持探头、换切面、反复确认再停手的过程当成背景。可真实检查是边看边找：甲状腺结节可能只在某个角度显形，肠气会挡住胰腺，急诊 eFAST 要先看有无积液再决定下一处扫哪儿。更麻烦的是『没看到』有两层意思：确实没有，或根本没扫到、切面不合格，混为一谈就把漏诊包装成『未见异常』。随着大模型开始能调工具、连续决策，安全边界正从『答错』扩展到『查漏』，业界却缺少一个隔离图像识别、专测『下一步看哪儿、何时收手、结论有无证据』的公开环境。SonoArena 填补这一空白，已被 ICLR 2027 接收并开源代码。</p><h3>核心思路</h3><p>把一次超声检查写成部分可观测马尔可夫决策过程：病灶有无、声窗是否通畅都是隐藏状态，只有主动执行扫查动作才会揭开对应证据。核心洞察是，评价智能体不能只看它读懂了多少已获取的图像，还要看它在有限探头时间内是否问对了问题、适时停手，并且只报告被实际扫查所许可的结论——把『没见到不等于不存在』变成可计算的奖惩规则。</p><h3>方法详解</h3><p>第一步，造『证据藏在动作后面』的探宝环境。隐藏状态分两层：病灶有无、声窗能否照到它（解剖可达性乘病人是否被肠气挡住，整次检查内固定）。默认可用切面概率 0.9，病灶、弥漫改变、血流显影概率 0.5/0.8/0.7，无假阳性；所以『没扫出』可能是真没有，也可能是漏看或被挡。
+第二步，给动作、时间与后果定价。可扫查、切换 B 超/彩色多普勒、存图、索取细节或测量，最后交结构化结论与自由文本，每步扣探头时间，四族预算 192/160/152/240。奖励以一次不必要活检为单位：真阳性 +10、有证据阴性 +2、误报 -1、漏报 -19，无证据下阴性再罚 -3；比例来自 5% 活检阈值，体现『宁可多扫也别轻易说没有』。阴性须由可用切面背书，这条许可规则是枢纽。
+第三步，用理论划界并造参照系。命题一：病人相似、图像可靠时固定流程接近最优（常规筛查）；命题二：线索改变后续扫查价值时，固定流程必然顾此失彼，须自适应（诊断检查）；命题三：单病灶反复扫查的简化情形下，只算一步信息价值的 Hydra 即可全局最优。据此实现 Hydra-Teacher，并以全知策略给出上限。</p><h3>实验设置</h3><p>数据取 Li 等人（IEEE TMI 2025）结构化超声报告，覆盖甲状腺、乳腺、肝脏三族（训练 1399/1256/498，测试 412/395/168），加 60 例合成急诊聚焦检查。每轮抽 360 例、跑 3 个种子，即每策略 1080 次交互。对比 20 个通用大模型配置（gpt-5.5、claude-opus-5、Qwen3 系列等）与 4 个 Qwen3-8B 任务训练配置，合称 24 个 LLM 配置，另有固定流程、重看+弃答、全知策略与 Hydra-Teacher。SonoScore 把全弃答设为 0、全知设为 100，辅以覆盖率、无依据阴/阳性、弃答率与文本矛盾率。</p><h3>关键结论</h3><ul><li>任务训练最强策略 SFT→GRPO 总分 56.0±0.7，高于最强通用模型 gpt-5.5 的 55.1±2.8、程序化重看+弃答 46.5±0.8 与固定流程 25.8±2.3，但仍低于 Hydra-Teacher 66.8 和全知上界 83.8。</li><li>固定流程在稳定器官检查尚可用（肝脏 57.0），到急诊聚焦检查跌至 -2.1；可用切面概率降到 0.5 时，它从 4.0 崩到 -24.4，而 Hydra-Teacher 仍保 49.4、SFT→GRPO 保 22.8。</li><li>覆盖率与总分高度相关（r=0.87），但扫得全不等于写得准：gpt-5.5 覆盖率 79.8、结构化无依据阴/阳性为 0，自由文本却出现 26.5% 矛盾与 5.1% 未声明主张。</li><li>弃答是隐蔽的刷分：gpt-4o-mini 报告无依据阴性仅 0.07，靠的是 75.8% 弃答，覆盖率仅 24.6%、总分 23.7；Qwen3-1.7B 弃答 78.6%，只看错误率会把不敢说误判为安全。</li><li>换推理外壳未必加分：claude-opus-5 的 reasoned 比 reactive 高 6.8 分（63.8 对 57.0，区间跨零），qwen3.8-max 的 planning 反从 48.9 跌到 39.0，说明模型选择比外壳更关键。</li></ul><h3>局限与争议</h3><p>论文自陈：环境抽象掉像素读图与探头操控，所有策略拿到同一份自然语言解读，只测推理层；观测模型符号化且默认假阳性为零；效用矩阵以一次不必要活检和 5% 阈值标定，非临床校准；源报告不写明阴性源于真没有还是没照到，急诊反事实依赖人写规则；精确最优不可解，Hydra 一步保证仅在单病灶情形成立；报告指标依赖 LLM 归因器。我补充：高弃答率可博弈奖励，须与覆盖率同看；仅三器官族加合成急诊，离床旁验证尚远；商业模型版本迭代会让榜单漂移。</p><h3>与已有工作的关系</h3><p>它站在三条线交汇处：医学影像报告生成与病灶判读（提供报告数据的 Li 等人及各类超声识别工作）、POMDP 与主动感知的信息价值理论、会调工具的大模型智能体与 GRPO 训练。前人默认图像已给定、只问『读得准不准』，临床标准切面流程（如 eFAST/RUSH）也只被当作固定规范。本文把报告还原为隐藏病灶，把标准流程形式化为可击败的基线，用命题划清固定协议与自适应的适用边界，并把『取证对不对、结论有无证据许可』与判读准确率并列考核。</p><h3>一句话解读</h3><p>对普通人而言，它点破一个易被忽略的事实：好的医疗判断不只在看懂眼前资料，更在于知道下一步该查什么、何时可以停、何时必须说『不能确定』。超声尤其如此，探头往哪儿放直接决定手里有什么证据；一份『未见异常』若对应部位根本没扫清，可能只是没看见而非没问题。作者把这种主动取证做成考卷，结果最强通用模型与专门训练的模型仍够不着参照策略，靠弃答或花哨推理壳也补不上。这提示患者拿报告时多问扫查范围是否完整、有无肠气体位受限，也说明医疗 AI 短期更适合辅助与质控而非独立裁断。</p><h3>给普通用户的建议</h3><p>可操作清单：① 看超声报告时区分『未见异常』与『在清晰切面上未见异常』，主动问扫查范围及有无肠气、体位盲区；② 对 AI 结论追问证据来源，问依据哪幅图、哪个切面或哪项测量，答不出就当猜测；③ 遇到『显示不清、建议复查』不必视为失败，证据不足时说不确定比硬下阴性更安全；④ 别把只做图像识别的 AI 评分当成完整超声检查；⑤ 有症状或可疑提示时及时线下复核，勿以 AI 结论替代诊断；⑥ 留存原始图像与报告便于会诊比对。</p><h3>给开发者的建议</h3><p>可操作建议：① 把采集策略与报告生成拆成两条评测线，同时看 SonoScore、覆盖率、无依据阴/阳性、弃答率及文本矛盾率；② 奖励内置许可规则与不对称代价，对无证据阴性、无依据阳性分别施罚，并设弃答或覆盖率下限防刷分；③ 训练顺序优先『Hydra-Teacher 轨迹 SFT 后再 GRPO』，纯 GRPO 仅 29.2 而 SFT→GRPO 为 56.0，纯探索易崩；④ 上线前做漏检率、可用切面率扰动测试，检验偏移下是否仍优于固定流程；⑤ 复现时锁种子与归因器版本，警惕 API 漂移；⑥ 落地真实系统须把感知与探头控制接回闭环并做前瞻性验证。</p>
+  <p><a href="https://arxiv.org/abs/2612.30897v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
