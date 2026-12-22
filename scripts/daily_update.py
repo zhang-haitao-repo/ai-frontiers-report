@@ -44,6 +44,16 @@ def main():
         try:
             item = report_generator.generate(paper, topics)
             item["track"] = paper.get("track", "")
+            # 独立盲评 pass：评分者看不到自写解析，降低自评自证偏差
+            if topics.get("scoring", {}).get("blind_pass", True):
+                try:
+                    blind_scores, blind_reasons = report_generator.generate_blind_scores(paper, topics)
+                    item["scores"] = blind_scores
+                    item["impact"] = blind_scores["impact"]
+                    item["score_reasons"] = blind_reasons
+                    item["scoring_mode"] = "blind"
+                except Exception as blind_exc:
+                    print("盲评失败，保留主评分:", str(blind_exc)[:120], flush=True)
             items.append(item)
             print("已解析:", paper["title"][:60], flush=True)
         except Exception as exc:

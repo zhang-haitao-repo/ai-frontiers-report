@@ -1,9 +1,12 @@
-"""调用 codebuddy 无头模式，把论文转成结构化中文深度解析 + 6 维评分。"""
+"""调用 codebuddy 无头模式，把论文转成结构化中文深度解析 + 6 维评分（含全文证据锚点）。"""
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
@@ -19,6 +22,7 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
 标题：{title}
 作者：{authors}
 摘要：{abstract}
+全文节选：{fulltext}
 链接：{url}
 
 写作要求：
@@ -54,16 +58,20 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
     "reproducibility": "一句话说明为何给此分",
     "impact": "一句话说明为何给此分",
     "timeliness": "一句话说明为何给此分"
-  }}
+  }},
+  "claim_anchors": [
+    {{"claim": "关键结论中的具体数字或判断", "anchor": "摘要 / 表 1 / 第 3 节 / 附录"}}
+  ]
 }}
 
 标签要求：tags 给 2-3 个中文标签，必须从下方受控词表选择，不得自造同义词或新词，以保证分类可聚合。
 受控词表：{tag_vocabulary}
 
 事实与溯源要求：
-- 只依据上方给出的标题、作者、摘要、链接写作；严禁编造摘要中没有的实验数字、基线模型名、会议接收状态、开源仓库或引用数。
-- 关键结论尽量注明依据（如「摘要报告」「表 1」「附录」）；无法确认的数字一律不写。
-- 若摘要信息不足，用「摘要未披露」明确说明，不要猜测补全。
+- 只依据上方给出的标题、作者、摘要、全文节选与链接写作；严禁编造全文节选与摘要中没有的实验数字、基线模型名、会议接收状态、开源仓库或引用数。
+- 每条 findings 中的具体数字或判断，必须在 claim_anchors 中给出依据位置（如「摘要」「表 1」「第 3 节」「附录」）；无法确认的数字一律不写。
+- 若全文节选与摘要均信息不足，用「原文未披露」明确说明，不要猜测补全。
+- 全文节选若为空，退回仅依据摘要写作，并在 claim_anchors 中标注「摘要」。
 
 评分锚点（每项 1-5 整数，总分 30）：
 - importance 重要性：1=增量工程改动；3=扎实改进；5=提出新问题或新范式
@@ -167,6 +175,29 @@ def _parse_output(stdout):
     return max(candidates, key=report_score)
 
 
+def fetch_fulltext(paper, max_chars=12000):
+    """抓取 arXiv HTML 全文并清洗成纯文本；失败时返回空串，退回摘要写作。"""
+    arxiv_id = storage.canonical_id(paper.get("id", "")) or paper.get("id", "")
+    if not re.fullmatch(r"\d{4}\.\d{4,5}", arxiv_id):
+        return "", "abstract"
+    for url in ("https://arxiv.org/html/" + arxiv_id, "https://arxiv.org/html/" + arxiv_id + "v1"):
+        try:
+            resp = requests.get(url, timeout=15, headers={"User-Agent": "ai-frontiers-report/2.1"})
+            if not resp.ok or len(resp.text) < 2000:
+                continue
+            text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", resp.text, flags=re.S | re.I)
+            text = re.sub(r"<[^>]+>", " ", text)
+            text = re.sub(r"&nbsp;|&#160;", " ", text)
+            text = re.sub(r"&amp;", "&", text)
+            text = re.sub(r"\s+", " ", text).strip()
+            if len(text) > max_chars:
+                text = text[:max_chars] + " …（全文节选已截断）"
+            return text, "arxiv_html"
+        except Exception:
+            continue
+    return "", "abstract"
+
+
 def generate(paper, topics=None):
     cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
     topics = topics or {}
@@ -175,10 +206,12 @@ def generate(paper, topics=None):
         e["name"] if isinstance(e, dict) and e.get("name") else str(e)
         for e in vocab
     ]
+    fulltext, fulltext_source = fetch_fulltext(paper)
     prompt = PROMPT.format(
         title=paper["title"],
         authors=", ".join(paper.get("authors", [])[:5]),
         abstract=paper.get("abstract", "")[:3000],
+        fulltext=fulltext,
         url=paper.get("url", ""),
         tag_vocabulary="、".join(vocab_labels),
     )
@@ -198,7 +231,9 @@ def generate(paper, topics=None):
     missing = [k for k in ("oneline", "background", "method") if not str(parsed.get(k) or "").strip()]
     if scores is None or missing:
         raise ValueError("模型输出缺少必要内容或有效评分：" + ", ".join(missing or ["scores"]))
-    return {
+    anchors = parsed.get("claim_anchors") or []
+    anchors = [a for a in anchors if isinstance(a, dict) and a.get("claim") and a.get("anchor")][:10]
+    item = {
         "id": "paper-" + paper["id"].replace("/", "-"),
         "canonical_id": storage.canonical_id(paper["id"]),
         "type": "paper",
@@ -207,9 +242,10 @@ def generate(paper, topics=None):
         "authors": paper.get("authors", [])[:5],
         "published": paper.get("published", ""),
         "url": paper.get("url", ""),
+        "journal_ref": paper.get("journal_ref", ""),
+        "cited_by": paper.get("cited_by", 0),
         "impact": scores["impact"],
         "scores": scores,
-        "reading_time": 10,
         "oneline": parsed.get("oneline", ""),
         "background": parsed.get("background", ""),
         "core_idea": parsed.get("core_idea", ""),
@@ -221,13 +257,57 @@ def generate(paper, topics=None):
         "takeaway": parsed.get("takeaway", ""),
         "practice_user": parsed.get("practice_user", ""),
         "practice_dev": parsed.get("practice_dev", ""),
-        "practice": parsed.get("practice_user", parsed.get("practice", "")),
         "score_reasons": parsed.get("score_reasons") or {},
+        "claim_anchors": anchors,
+        "fulltext_based": fulltext_source == "arxiv_html",
+        "fulltext_source": fulltext_source,
         "tags": _normalize_tags(parsed.get("tags"), vocab),
         "verification": "auto",
         "metadata_source": "arXiv API",
         "generated_at": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d"),
     }
+    item["reading_time"] = storage.estimate_reading_time(item)
+    return item
+
+
+BLIND_PROMPT = """你是独立的论文评审员。请只依据下方元数据、摘要与全文节选，对论文做 6 维独立评分。
+不要参考任何已写好的中文解析，避免自评自证。
+
+标题：{title}
+作者：{authors}
+摘要：{abstract}
+全文节选：{fulltext}
+已知发表信息：{journal_ref}
+
+请严格输出一个 JSON 对象：
+{{"scores": {{"importance": 4, "practicality": 3, "readability": 4, "reproducibility": 3, "impact": 4, "timeliness": 5}},
+  "score_reasons": {{"importance": "依据…", "practicality": "依据…", "readability": "依据…", "reproducibility": "依据…", "impact": "依据…", "timeliness": "依据…"}},
+  "note": "impact 使用真实 venue/引用代理；readability 仅按原文可读性评估，非解析质量"}}
+
+评分锚点：重要性 1=增量/5=新范式；实用性 1=纯理论/5=可直接用；可读性 1=难懂/5=清晰；
+可复现性 1=无代码无细节/5=代码数据种子齐备；影响力 1=小场景/5=顶会顶刊或广泛复用；
+时效性 1=陈旧/3=经典参照/5=近一年热点。每项 1-5 整数。"""
+
+
+def generate_blind_scores(paper, topics=None):
+    """独立盲评 pass：不把自写解析喂给评分者，返回 (scores, reasons)。"""
+    cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
+    fulltext, _ = fetch_fulltext(paper)
+    prompt = BLIND_PROMPT.format(
+        title=paper["title"],
+        authors=", ".join(paper.get("authors", [])[:5]),
+        abstract=paper.get("abstract", "")[:3000],
+        fulltext=fulltext,
+        journal_ref=paper.get("journal_ref") or "无",
+    )
+    proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
+    if proc.returncode != 0:
+        raise RuntimeError("blind scoring failed: " + proc.stderr[:200])
+    parsed = _parse_output(proc.stdout)
+    scores = normalize_scores(parsed.get("scores"))
+    if scores is None:
+        raise ValueError("blind scoring 缺少有效 6 维评分")
+    return scores, parsed.get("score_reasons") or {}
 
 
 if __name__ == "__main__":
