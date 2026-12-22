@@ -251,19 +251,27 @@ def main():
     doc_root = ROOT / cfg.get("doc_dir", "doc")
     month = args.date[:7]
     font_path = cfg.get("font", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf")
+    exported = 0
     for item in report.get("items", []):
+        # 规范去重：同一论文只导出最新一份解析，重跑覆盖而非按日堆积重复文件
+        if item.get("canonical") is False or item.get("duplicate_of"):
+            continue
         category = classify_topic(item)
-        base = slugify(item.get("title", ""))
-        filename = "%s-%s" % (args.date, base)
-        target = doc_root / category / month
+        report_date = item.get("last_seen") or item.get("date") or args.date
+        # 用规范日期而非运行日期命名，重跑同一篇论文会覆盖而不是堆积副本
+        base = "%s-%s" % (report_date, slugify(item.get("title", "")))
+        target = doc_root / category / report_date[:7]
         target.mkdir(parents=True, exist_ok=True)
         single = dict(report)
         single["items"] = [item]
+        single["date"] = report_date
         single["summary"] = item.get("oneline", report.get("summary", ""))
-        (target / (filename + ".md")).write_text(build_md(single), encoding="utf-8")
-        (target / (filename + ".html")).write_text(build_html(single), encoding="utf-8")
-        build_pdf(single, font_path, target / (filename + ".pdf"))
-        print("导出:", target / filename)
+        (target / (base + ".md")).write_text(build_md(single), encoding="utf-8")
+        (target / (base + ".html")).write_text(build_html(single), encoding="utf-8")
+        build_pdf(single, font_path, target / (base + ".pdf"))
+        exported += 1
+        print("导出:", target / base)
+    print("本次导出 %d 篇唯一论文" % exported)
 
 
 if __name__ == "__main__":

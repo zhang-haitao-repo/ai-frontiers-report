@@ -452,7 +452,30 @@ button:focus:not(:focus-visible),
 
 .panel a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
+/* 阅读型详情：限制行宽、目录导航、逐维评分依据与重试 */
+.detail > .section p, .detail > .section ul { max-width: 68ch; }
+.toc { background: var(--surface-2); border-radius: 9px; padding: 10px 12px; }
+.toc ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 10px; padding-left: 0; list-style: none; }
+.toc-link {
+  min-height: 44px; width: 100%; text-align: left; padding: 8px 6px;
+  font: inherit; font-size: 12px; color: var(--accent); cursor: pointer;
+  border: 0; border-radius: 6px; background: transparent;
+}
+.toc-link:hover { background: var(--accent-wash); }
+.reason-list { display: grid; gap: 6px; padding-left: 20px; font-size: 12px; }
+.reason-list b { color: var(--mark); }
+.retry-btn {
+  min-height: 44px; margin-top: 10px; padding: 8px 16px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--accent); border-radius: 8px;
+  background: var(--surface); color: var(--accent);
+}
+.retry-btn:hover { background: var(--accent-wash); }
+.empty p { margin: 0; }
+.filter-hint, .score-cell .lbl, .section h4 { font-size: 12px; }
+
 @media (max-width: 640px) {
   .original { margin-left: 0; }
   .detail-actions { gap: 8px; }
+  .toc ul { grid-template-columns: 1fr 1fr; }
 }

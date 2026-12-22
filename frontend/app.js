@@ -98,6 +98,11 @@ function provenanceHTML(item) {
   </div>`;
 }
 
+function emptyState(message, view) {
+  const retry = view ? `<button class="retry-btn" type="button" data-retry="${esc(view)}">重新加载</button>` : '';
+  return `<div class="empty"><p>${esc(message)}</p>${retry}</div>`;
+}
+
 function scoreStrip(item) {
   const scores = item.scores || {};
   const reasons = item.score_reasons || {};
@@ -110,15 +115,35 @@ function scoreStrip(item) {
   }).join('')}</div>`;
 }
 
-function section(title, content, list, folded = false) {
+function section(title, content, list, folded = false, anchor = '') {
   if (!content) return '';
   const body = list && Array.isArray(content)
     ? `<ul>${content.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
     : `<p>${esc(content)}</p>`;
+  const id = anchor ? ` id="${esc(anchor)}"` : '';
   if (folded) {
-    return `<details class="section fold"><summary>${title}</summary>${body}</details>`;
+    return `<details class="section fold"${id}><summary>${title}</summary>${body}</details>`;
   }
-  return `<div class="section"><h4>${title}</h4>${body}</div>`;
+  return `<div class="section"${id}><h4>${title}</h4>${body}</div>`;
+}
+
+function tocHTML(item) {
+  const sections = [
+    ['核心思路', 'core'], ['背景与来龙去脉', 'background'], ['方法详解', 'method'],
+    ['实验设置', 'experiment'], ['关键结论', 'findings'], ['局限与争议', 'limitations'],
+    ['与已有工作的关系', 'relation'], ['一句话解读', 'takeaway'],
+    ['给普通用户的建议', 'user'], ['给开发者的建议', 'dev'],
+    ['评分依据', 'reasons'], ['收录与版本历史', 'versions'],
+  ];
+  return `<details class="section fold toc"><summary>本文目录（点击跳转）</summary><ul>
+    ${sections.map(([label, key]) => `<li><button class="toc-link" type="button" data-target="${esc(item.id)}-${key}">${label}</button></li>`).join('')}
+  </ul></details>`;
+}
+
+function reasonsHTML(item) {
+  const reasons = item.score_reasons || {};
+  const rows = DIM_KEYS.map((k) => `<li><b>${DIMENSIONS[k]} ${Number((item.scores || {})[k]) || 0}/5</b>：${esc(reasons[k] || '该条目未附逐维评分依据，请参考下方 6 维评分标准。')}</li>`).join('');
+  return `<details class="section fold" id="${esc(item.id)}-reasons"><summary>评分依据（逐维）</summary><ul class="reason-list">${rows}</ul></details>`;
 }
 
 function versionHistoryHTML(item) {
@@ -147,26 +172,28 @@ function detailHTML(item) {
   const original = item.url
     ? `<a class="original" href="${esc(item.url)}" target="_blank" rel="noopener">阅读原文 ↗</a>`
     : '';
-  return `<div class="detail">
+  return `<div class="detail" id="detail-${esc(item.id)}">
     ${provenanceHTML(item)}
-    ${section('核心思路', item.core_idea)}
-    ${section('背景与来龙去脉', item.background, false, true)}
-    ${section('方法详解', item.method)}
-    ${section('实验设置', item.experiment, false, true)}
-    ${section('关键结论', item.findings, true)}
-    ${section('局限与争议', item.limitations, false, true)}
-    ${section('与已有工作的关系', item.relation, false, true)}
-    ${section('一句话解读', item.takeaway)}
-    ${section('给普通用户的建议', item.practice_user || item.practice, false, true)}
-    ${section('给开发者的建议', item.practice_dev, false, true)}
+    ${tocHTML(item)}
+    ${section('核心思路', item.core_idea, false, false, item.id + '-core')}
+    ${section('背景与来龙去脉', item.background, false, true, item.id + '-background')}
+    ${section('方法详解', item.method, false, false, item.id + '-method')}
+    ${section('实验设置', item.experiment, false, true, item.id + '-experiment')}
+    ${section('关键结论', item.findings, true, false, item.id + '-findings')}
+    ${section('局限与争议', item.limitations, false, true, item.id + '-limitations')}
+    ${section('与已有工作的关系', item.relation, false, true, item.id + '-relation')}
+    ${section('一句话解读', item.takeaway, false, false, item.id + '-takeaway')}
+    ${section('给普通用户的建议', item.practice_user || item.practice, false, true, item.id + '-user')}
+    ${section('给开发者的建议', item.practice_dev, false, true, item.id + '-dev')}
     ${scoreStrip(item)}
+    ${reasonsHTML(item)}
     <div class="detail-actions">
       <button class="copy-btn" type="button" data-copy="link" data-id="${esc(item.id)}">复制深链</button>
       <button class="copy-btn" type="button" data-copy="bibtex" data-id="${esc(item.id)}">复制 BibTeX</button>
       <a class="rubric-link" href="#/stats">查看 6 维评分标准</a>
       ${original}
     </div>
-    ${versionHistoryHTML(item)}
+    <div id="${esc(item.id)}-versions">${versionHistoryHTML(item)}</div>
   </div>`;
 }
 
@@ -187,7 +214,7 @@ function cardHTML(item) {
         <span class="date">${esc(item.published || '')}</span>
         <span class="reading">${item.reading_time || 5} 分钟</span>
       </div>
-      <div class="card-toggle" role="button" tabindex="0" aria-expanded="false">
+      <div class="card-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="detail-${esc(item.id)}">
         <h2>${esc(item.title)}</h2>
         <p class="oneline">${esc(item.oneline || '')}</p>
         <div class="tags">${tags}</div>
@@ -311,6 +338,19 @@ function bindCards(container, start = 0) {
   // 卡片头内的深链（如「重复收录 · 见 YYYY-MM-DD」）不应同时触发卡片展开
   container.querySelectorAll('.card-top a[href^="#/"]').forEach((a) => {
     a.addEventListener('click', (e) => e.stopPropagation());
+  });
+  container.querySelectorAll('.toc-link').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const card = btn.closest('.card');
+      const target = card && card.querySelector('[id="' + CSS.escape(btn.dataset.target) + '"]');
+      if (!target) return;
+      if (target.tagName === 'DETAILS') target.open = true;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      const summary = target.querySelector('summary');
+      if (summary) summary.focus({ preventScroll: true });
+    });
   });
   container.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
@@ -485,7 +525,7 @@ async function renderAll() {
   const main = $('#main');
   const catalog = await ensureCatalog().catch(() => null);
   if (!catalog) {
-    main.innerHTML = '<div class="empty">内容加载失败，稍后重试或检查网络连接。</div>';
+    main.innerHTML = emptyState('内容加载失败，请检查网络连接。', 'all');
     return;
   }
 
@@ -610,7 +650,7 @@ async function renderStats() {
   try {
     s = await api('stats');
   } catch (e) {
-    main.innerHTML = '<div class="empty">统计数据加载失败，稍后重试。</div>';
+    main.innerHTML = emptyState('统计数据加载失败。', 'stats');
     return;
   }
   state.stats = s;
@@ -661,7 +701,7 @@ async function renderSpecials() {
   try {
     reports = await api('special-reports');
   } catch (e) {
-    main.innerHTML = '<div class="empty">专题数据加载失败，稍后重试。</div>';
+    main.innerHTML = emptyState('专题数据加载失败。', 'specials');
     return;
   }
   if (!paperIndex) {
@@ -882,7 +922,7 @@ async function selectDate(date) {
   try {
     state.report = await api('report?date=' + encodeURIComponent(date));
   } catch (e) {
-    $('#main').innerHTML = '<div class="empty">无法加载该日期的报告。</div>';
+    $('#main').innerHTML = emptyState('无法加载该日期的报告。', 'date');
     return;
   }
   renderToday();
@@ -920,6 +960,14 @@ function bindGlobal() {
     tab.addEventListener('click', () => switchView(tab.dataset.view))
   );
   window.addEventListener('hashchange', applyHash);
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-retry]');
+    if (!btn) return;
+    const view = btn.dataset.retry;
+    if (view === 'date' && state.current) selectDate(state.current);
+    else if (view === 'all' || view === 'stats' || view === 'specials' || view === 'today') switchView(view, true);
+    else refreshCurrentView();
+  });
 }
 
 function refreshCurrentView() {
@@ -946,7 +994,7 @@ async function init() {
     state.reports = reports;
     state.stats = stats;
   } catch (e) {
-    $('#main').innerHTML = '<div class="empty">无法加载数据，请确认后端服务已启动。</div>';
+    $('#main').innerHTML = emptyState('无法加载数据，请确认后端服务已启动。', 'today');
     return;
   }
   if (state.reports.length) {

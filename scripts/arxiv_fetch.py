@@ -190,16 +190,21 @@ def score_papers(papers, track, topics):
         if not hit:
             continue
         any_hit, main_hit = _venue_hits(paper, venues)
+        signals = citation_signals(paper, cfg.get("use_citation_proxy", True))
+        if signals["journal_ref"] and not paper.get("journal_ref"):
+            paper["journal_ref"] = signals["journal_ref"]
+        citation_bonus = min(5, signals["cited_by"] // 25)
         year = int(paper["published"][:4]) if paper["published"][:4].isdigit() else 2020
         recency = max(0, min(3, year - 2023))
         is_survey = any(k in (paper.get("comment", "") + " " + paper["title"]).lower()
                         for k in ("survey", "review", "position paper"))
-        # 主会 venue 权重最高，其次是任意 venue 命中，然后是方向相关度与时效
-        score = main_hit * 12 + (any_hit - main_hit) * 5 + hit + recency
+        # 真实引用/期刊元数据优先，其次主会 venue、方向相关度与时效
+        score = main_hit * 12 + (any_hit - main_hit) * 5 + hit + recency + citation_bonus
         if is_survey:
             score -= survey_penalty
         paper["relevance"] = hit
         paper["venue_hits"] = any_hit
+        paper["cited_by"] = signals["cited_by"]
         paper["score"] = score
         scored.append(paper)
     scored.sort(key=lambda p: (p["score"], p["published"]), reverse=True)
@@ -217,6 +222,49 @@ def _dedupe(papers):
         seen.add(key)
         out.append(p)
     return out
+
+
+_CITATION_CACHE = {}
+
+
+def citation_signals(paper, enabled=True):
+    """可选引用/venue 代理：OpenAlex 引用数 + 真实 journal_ref，失败时优雅降级。"""
+    signals = {"cited_by": 0, "journal_ref": paper.get("journal_ref") or "", "source": "none"}
+    if not enabled:
+        return signals
+    title = paper.get("title", "")
+    if title in _CITATION_CACHE:
+        return _CITATION_CACHE[title]
+    try:
+        resp = requests.get(
+            "https://api.openalex.org/works",
+            params={"search": title, "per-page": 1, "mailto": "aifr-local@example.com"},
+            timeout=8,
+        )
+        if resp.ok:
+            results = resp.json().get("results") or []
+            if results:
+                work = results[0]
+                signals["cited_by"] = int(work.get("cited_by_count") or 0)
+                host = ((work.get("primary_location") or {}).get("source") or {}).get("display_name") or ""
+                if host:
+                    signals["journal_ref"] = signals["journal_ref"] or host
+                signals["source"] = "openalex"
+    except Exception:
+        pass
+    _CITATION_CACHE[title] = signals
+    return signals
+
+
+def assign_track(paper, tracks):
+    """按论文内容与各方向关键词的命中数决定方向，而非由入选槽位决定。"""
+    text = (paper.get("title", "") + " " + paper.get("abstract", "")).lower()
+    best, best_hits = None, 0
+    for track in tracks:
+        hits = sum(1 for kw in track.get("keywords", []) if kw.lower() in text)
+        if hits > best_hits:
+            best, best_hits = track.get("label", ""), hits
+    return best or "综合"
 
 
 def _rank_window(track, topics, years, extended=False):
@@ -315,11 +363,34 @@ def fetch(topics=None):
             break
         if storage.canonical_id(p) in seen_ids or storage.canonical_id(p) in chosen_ids:
             continue
-        p["track"] = "综合"
+        p["track"] = assign_track(p, tracks)
         chosen_ids.add(storage.canonical_id(p))
         picks.append(p)
 
-    return picks[:target]
+    # 跨方向多样性：避免同一第一作者或同一主分类占满当日配额
+    tracks = tracks or []
+    authors, cats = set(), set()
+    diverse = []
+    for p in picks:
+        first_author = (p.get("authors") or [""])[0].lower()
+        primary_cat = (p.get("categories") or [""])[0]
+        if first_author and first_author in authors:
+            continue
+        if primary_cat and primary_cat in cats and len(diverse) < target - 1:
+            continue
+        authors.add(first_author)
+        cats.add(primary_cat)
+        diverse.append(p)
+    # 多样性过滤后不足时，用剩余候选补足，不改变总数承诺
+    if len(diverse) < target:
+        for p in picks:
+            if len(diverse) >= target:
+                break
+            if p not in diverse:
+                diverse.append(p)
+    for p in diverse:
+        p["track"] = assign_track(p, tracks)
+    return diverse[:target]
 
 
 if __name__ == "__main__":
