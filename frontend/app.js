@@ -8,7 +8,6 @@ const DIMENSIONS = {
   timeliness: '时效性',
 };
 const DIM_KEYS = Object.keys(DIMENSIONS);
-// 默认值仅作离线兜底；实际标签由 config/topics.json 经 /api/topics 下发，新增类型无需改代码
 let TYPE_LABEL = { paper: '论文', blog: '博客', forum: '论坛', repo: '开源' };
 
 const state = {
@@ -17,22 +16,43 @@ const state = {
   current: null,
   report: null,
   stats: null,
+  topics: {},
   type: 'all',
   topic: 'all',
+  dimension: 'all',
   query: '',
   sort: 'latest',
   limit: 20,
   catalog: null,
   catalogAt: 0,
   bookmarks: new Set(JSON.parse(localStorage.getItem('af-bookmarks') || '[]')),
+  bookmarkTitles: JSON.parse(localStorage.getItem('af-bookmark-titles') || '{}'),
+  expanded: new Set(),
 };
 
 function saveBookmarks() {
   localStorage.setItem('af-bookmarks', JSON.stringify([...state.bookmarks]));
+  localStorage.setItem('af-bookmark-titles', JSON.stringify(state.bookmarkTitles));
+}
+
+/* 记录重绘前的滚动位置与展开态，筛选/搜索重绘后恢复（P2-3） */
+function captureViewState() {
+  state.scrollY = window.scrollY;
+  state.expanded = new Set([...document.querySelectorAll('.card.open')]
+    .map((c) => c.dataset.id).filter(Boolean));
+}
+function restoreViewState() {
+  document.querySelectorAll('.card').forEach((card) => {
+    if (state.expanded.has(card.dataset.id)) {
+      card.classList.add('open');
+      const toggle = card.querySelector('.card-toggle');
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    }
+  });
+  if (state.scrollY) window.scrollTo(0, state.scrollY);
 }
 
 function applyTheme(theme) {
-  // 没有显式选择时跟随系统偏好，而不是默认始终浅色
   const pref = theme || localStorage.getItem('af-theme') ||
     (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   if (pref === 'dark') document.documentElement.dataset.theme = 'dark';
@@ -60,26 +80,66 @@ function clientFilter(items) {
   );
 }
 
+function provenanceHTML(item) {
+  const p = item.provenance || {};
+  const status = p.verification || 'auto';
+  const label = status === 'verified' ? '人工已核验' : status === 'disputed' ? '存在争议' : 'AI 生成 · 未人工核验';
+  const cls = status === 'verified' ? 'ok' : status === 'disputed' ? 'warn' : 'auto';
+  const meta = [];
+  if (item.authors && item.authors.length) meta.push('作者：' + esc(item.authors.join('、')));
+  if (item.published) meta.push('发表：' + esc(item.published));
+  if (item.canonical_id) meta.push('arXiv：' + esc(item.canonical_id) + (item.arxiv_version ? ' ' + esc(item.arxiv_version) : ''));
+  if (item.first_seen) meta.push('首次收录：' + esc(item.first_seen));
+  if (item.dates && item.dates.length > 1) meta.push('重复出现：' + item.dates.length + ' 次（已按规范编号去重）');
+  return `<div class="provenance-box">
+    <div class="provenance-head"><span class="badge ${cls}">${label}</span><span class="muted">${esc(p.metadata_source || 'arXiv API')}</span></div>
+    <p class="muted">${esc(p.disclaimer || '解析与评分由 AI 自动生成，引用具体数字请回原文核对。')}</p>
+    ${meta.length ? `<div class="meta-grid">${meta.map((m) => `<span>${m}</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+
 function scoreStrip(item) {
   const scores = item.scores || {};
+  const reasons = item.score_reasons || {};
   return `<div class="score-strip">${DIM_KEYS.map((k) => {
     const v = Number(scores[k]) || 0;
-    return `<div class="score-cell"><span class="lbl">${DIMENSIONS[k]}</span>
+    const tip = reasons[k] ? ` title="${esc(reasons[k])}"` : '';
+    return `<div class="score-cell"${tip}><span class="lbl">${DIMENSIONS[k]}</span>
       <span class="val">${v}</span>
       <div class="score-track"><div class="score-fill" style="width:${v * 20}%"></div></div></div>`;
   }).join('')}</div>`;
 }
 
-function section(title, content, list) {
+function section(title, content, list, folded = false) {
   if (!content) return '';
-  if (list && Array.isArray(content)) {
-    return `<div class="section"><h4>${title}</h4><ul>${content.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  const body = list && Array.isArray(content)
+    ? `<ul>${content.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+    : `<p>${esc(content)}</p>`;
+  if (folded) {
+    return `<details class="section fold"><summary>${title}</summary>${body}</details>`;
   }
-  return `<div class="section"><h4>${title}</h4><p>${esc(content)}</p></div>`;
+  return `<div class="section"><h4>${title}</h4>${body}</div>`;
+}
+
+function versionHistoryHTML(item) {
+  const alts = item.alternate_analyses || [];
+  const dates = item.dates || (item.date ? [item.date] : []);
+  const canonicalDate = item.last_seen || item.date;
+  const rows = dates.map((d) => {
+    const canonical = d === canonicalDate;
+    const alt = alts.find((a) => a.date === d);
+    return `<li><a href="#/date/${esc(d)}">${esc(d)}</a>
+      <span class="badge ${canonical ? 'ok' : 'auto'}">${canonical ? '规范解析' : '另一次解析'}</span>
+      ${alt && alt.scores ? `<span class="muted">总分 ${esc(alt.scores)}</span>` : ''}
+      ${alt && alt.oneline ? `<span class="muted">${esc(alt.oneline)}</span>` : ''}</li>`;
+  }).join('');
+  return `<details class="section fold"><summary>收录与版本历史（${dates.length || 1} 次）</summary>
+    <ul class="version-list">${rows}</ul>
+    <p class="muted">同一 arXiv 编号的不同版本仅保留最新一份解析作为统计口径，其余记录留档供对照。</p>
+  </details>`;
 }
 
 function detailHTML(item) {
-  // 极端情况下若入库了内容为空的条目，明确告知而不是只摆一个分数
   const hasContent = item.background || item.method || item.takeaway || (item.findings || []).length;
   if (!hasContent) {
     return '<div class="detail"><p class="muted">这篇解析的内容尚未生成完成，暂只显示元数据和评分。</p></div>';
@@ -88,13 +148,25 @@ function detailHTML(item) {
     ? `<a class="original" href="${esc(item.url)}" target="_blank" rel="noopener">阅读原文 ↗</a>`
     : '';
   return `<div class="detail">
-    ${section('背景', item.background)}
-    ${section('核心方法', item.method)}
+    ${provenanceHTML(item)}
+    ${section('核心思路', item.core_idea)}
+    ${section('背景与来龙去脉', item.background, false, true)}
+    ${section('方法详解', item.method)}
+    ${section('实验设置', item.experiment, false, true)}
     ${section('关键结论', item.findings, true)}
+    ${section('局限与争议', item.limitations, false, true)}
+    ${section('与已有工作的关系', item.relation, false, true)}
     ${section('一句话解读', item.takeaway)}
-    ${section('实践建议', item.practice)}
+    ${section('给普通用户的建议', item.practice_user || item.practice, false, true)}
+    ${section('给开发者的建议', item.practice_dev, false, true)}
     ${scoreStrip(item)}
-    ${original}
+    <div class="detail-actions">
+      <button class="copy-btn" type="button" data-copy="link" data-id="${esc(item.id)}">复制深链</button>
+      <button class="copy-btn" type="button" data-copy="bibtex" data-id="${esc(item.id)}">复制 BibTeX</button>
+      <a class="rubric-link" href="#/stats">查看 6 维评分标准</a>
+      ${original}
+    </div>
+    ${versionHistoryHTML(item)}
   </div>`;
 }
 
@@ -102,18 +174,24 @@ function cardHTML(item) {
   const saved = state.bookmarks.has(item.id);
   const total = (item.scores || {}).total || 0;
   const tags = (item.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+  const dup = item.duplicate_of
+    ? `<a class="badge dup" href="#/date/${esc(item.duplicate_of)}" title="该论文已在 ${esc(item.duplicate_of)} 收录，本篇为重复解析">重复收录 · 见 ${esc(item.duplicate_of)}</a>`
+    : '';
   return `<article class="card" data-id="${esc(item.id)}">
-    <div class="card-head" role="button" tabindex="0" aria-expanded="false">
+    <div class="card-head">
       <div class="card-top">
         <span class="badge ${esc(item.type)}">${TYPE_LABEL[item.type] || esc(item.type)}</span>
+        ${dup}
         <span class="total-score">总分 ${total}/30</span>
         <span class="source">${esc(item.source || '')}</span>
         <span class="date">${esc(item.published || '')}</span>
         <span class="reading">${item.reading_time || 5} 分钟</span>
       </div>
-      <h2>${esc(item.title)}</h2>
-      <p class="oneline">${esc(item.oneline || '')}</p>
-      <div class="tags">${tags}</div>
+      <div class="card-toggle" role="button" tabindex="0" aria-expanded="false">
+        <h2>${esc(item.title)}</h2>
+        <p class="oneline">${esc(item.oneline || '')}</p>
+        <div class="tags">${tags}</div>
+      </div>
       <div class="card-actions">
         <button class="save-btn ${saved ? 'saved' : ''}" type="button" aria-pressed="${saved}" data-id="${esc(item.id)}">${saved ? '★ 已收藏' : '☆ 收藏'}</button>
         <span class="expand-hint">点击展开深度解析 ▾</span>
@@ -123,7 +201,57 @@ function cardHTML(item) {
   </article>`;
 }
 
-// 让用户能以键盘激活所有“看起来可点”的元素，而不只是鼠标
+function findItem(id) {
+  if (!id) return null;
+  if (state.catalog) {
+    const hit = state.catalog.find((i) => i.id === id);
+    if (hit) return hit;
+  }
+  if (state.report && state.report.items) {
+    return state.report.items.find((i) => i.id === id) || null;
+  }
+  return null;
+}
+
+function makeBibTeX(item) {
+  if (!item) return '';
+  const key = (item.canonical_id || item.id || 'item').replace(/[^A-Za-z0-9]/g, '');
+  const authors = (item.authors || ['Unknown']).join(' and ');
+  const year = (item.published || item.first_seen || '').slice(0, 4);
+  return [
+    '@article{' + key + ',',
+    '  title = {' + item.title + '},',
+    '  author = {' + authors + '},',
+    '  year = {' + year + '},',
+    '  eprint = {' + (item.canonical_id || '') + '},',
+    '  archivePrefix = {arXiv},',
+    '  url = {' + (item.url || '') + '},',
+    '}',
+  ].join('\n');
+}
+
+async function copyText(text, btn) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const old = btn.textContent;
+    btn.textContent = '已复制 ✓';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  } catch (e) {
+    btn.textContent = '复制失败，请手动复制';
+  }
+}
+
 function bindActivate(nodes, handler) {
   nodes.forEach((el) => {
     el.addEventListener('click', handler);
@@ -138,23 +266,35 @@ function bindActivate(nodes, handler) {
 
 function bindCards(container, start = 0) {
   // start 用于“显示更多”后只绑定新增卡片，避免旧卡片被重复绑定
-  const heads = [...container.querySelectorAll('.card-head')].slice(start);
+  const heads = [...container.querySelectorAll('.card-toggle')].slice(start);
   const saves = [...container.querySelectorAll('.save-btn')].slice(start);
   bindActivate(heads, function () {
     const parent = this.closest('.card');
     if (!parent) return;
     const open = parent.classList.toggle('open');
     this.setAttribute('aria-expanded', String(open));
+    if (parent.dataset.id) {
+      if (open) state.expanded.add(parent.dataset.id);
+      else state.expanded.delete(parent.dataset.id);
+    }
+    // 展开即同步 URL，地址栏可直接作为单篇深链分享；replaceState 不触发重绘
+    if (open && parent.dataset.id && location.hash !== '#/paper/' + parent.dataset.id) {
+      history.replaceState(null, '', location.pathname + location.search + '#/paper/' + parent.dataset.id);
+    }
   });
   saves.forEach((el) => {
+    el.addEventListener('keydown', (e) => e.stopPropagation());
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = el.dataset.id;
       const wasSaved = state.bookmarks.has(id);
       if (wasSaved) state.bookmarks.delete(id);
-      else state.bookmarks.add(id);
+      else {
+        state.bookmarks.add(id);
+        const item = findItem(id);
+        if (item) state.bookmarkTitles[id] = item.title;
+      }
       saveBookmarks();
-      // 就地更新，避免整页重绘把已展开的卡片收起、丢失滚动位置
       const nowSaved = !wasSaved;
       document.querySelectorAll('.save-btn[data-id="' + CSS.escape(id) + '"]').forEach((b) => {
         b.classList.toggle('saved', nowSaved);
@@ -165,6 +305,28 @@ function bindCards(container, start = 0) {
       if (list) {
         list.innerHTML = renderBookmarkList();
         bindBookmarkClicks();
+      }
+    });
+  });
+  // 卡片头内的深链（如「重复收录 · 见 YYYY-MM-DD」）不应同时触发卡片展开
+  container.querySelectorAll('.card-top a[href^="#/"]').forEach((a) => {
+    a.addEventListener('click', (e) => e.stopPropagation());
+  });
+  container.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const item = findItem(btn.dataset.id);
+      if (!item) return;
+      if (btn.dataset.copy === 'link') {
+        const url = location.origin + location.pathname + '#/paper/' + encodeURIComponent(item.id);
+        await copyText(url, btn);
+      } else {
+        let bib = makeBibTeX(item);
+        try {
+          const res = await fetch('./api/bibtex/' + encodeURIComponent(item.id));
+          if (res.ok) bib = await res.text();
+        } catch (err) { /* 离线时用本地生成 */ }
+        await copyText(bib, btn);
       }
     });
   });
@@ -209,12 +371,14 @@ function radarSVG(scores) {
 }
 
 function renderToday() {
+  captureViewState();
   const main = $('#main');
   const report = state.report || {};
   const items = report.items || [];
   const stats = state.stats || {};
   const types = [...new Set(items.map((i) => i.type))];
-  const topics = [...new Set(items.flatMap((i) => i.tags || []))].slice(0, 12);
+  const vocab = (state.topics.tag_vocabulary || []).map((e) => typeof e === 'string' ? e : e.name);
+  const topics = [...new Set([...items.flatMap((i) => i.tags || []), ...vocab])].slice(0, 14);
 
   let filtered = clientFilter(items);
   if (state.type !== 'all') filtered = filtered.filter((i) => i.type === state.type);
@@ -226,16 +390,16 @@ function renderToday() {
         <h2 class="hero-title">今日研究导读</h2>
         <div class="hero-meta">
           <span class="pill">${esc(report.date || '')}</span>
-          <span class="pill">${items.length} 篇解析</span>
-          <span class="pill">6 维评分</span>
+          <span class="pill">${report.unique_count != null ? report.unique_count : items.length} 篇唯一解析${report.count > report.unique_count ? '（当日 ' + report.count + ' 条，含重复）' : ''}</span>
+          <span class="pill">6 维评分 · AI 生成</span>
         </div>
       </div>
       <p class="hero-summary">${esc(report.summary || '暂无导读')}</p>
       <div class="hero-stats">
-        <div class="hero-stat"><b>${items.length}</b><span>今日解析</span></div>
-        <div class="hero-stat"><b>${stats.total_papers || 0}</b><span>累计收录</span></div>
+        <div class="hero-stat"><b>${items.length}</b><span>当日条目</span></div>
+        <div class="hero-stat"><b>${stats.total_papers || 0}</b><span>累计唯一论文</span></div>
         <div class="hero-stat"><b>${stats.total_reports || 0}</b><span>报告天数</span></div>
-        <div class="hero-stat"><b>${stats.avg_scores ? stats.avg_scores.total : 0}</b><span>平均总分</span></div>
+        <div class="hero-stat"><b>${stats.avg_scores ? stats.avg_scores.total : 0}</b><span>平均总分（/30）</span></div>
       </div>
     </section>
     <div class="filters">
@@ -248,8 +412,9 @@ function renderToday() {
         <div class="side-card"><h3>每日归档</h3><div id="archive" class="archive-list"></div></div>
         <div class="side-card"><h3>我的收藏 <span class="count">${state.bookmarks.size ? '(' + state.bookmarks.size + ')' : ''}</span></h3><div id="bookmarks" class="bookmark-list">${renderBookmarkList()}</div></div>
         <div class="side-card"><h3>关于本站</h3>
-          <p>每天自动抓取 Agent 领域重要论文，用通俗中文做 500 字以上的深度拆解，并从 6 个维度打分，帮助读者系统学习 AI 知识。</p>
-          <p class="muted">内容由自动化脚本生成，管理员可通过配置控制选题方向。</p>
+          <p>每天自动抓取 Agent 领域论文，用通俗中文做结构化深度拆解，并从 6 个维度打分，帮助读者系统学习 AI 知识。</p>
+          <p class="muted">元数据来自 arXiv API；解析与评分由 AI 自动生成，尚未经人工逐条核验，引用具体数字请回原文核对。</p>
+          <p class="muted"><a href="./api/feed.xml">RSS 订阅</a> · <a href="./api/docs">API 文档</a> · <a href="#/stats">评分标准</a></p>
         </div>
       </aside>
     </div>`;
@@ -266,40 +431,54 @@ function renderToday() {
     return `<div class="archive-item" role="button" tabindex="0" ${active ? 'aria-current="true"' : ''} data-date="${esc(r.date)}">${esc(r.date)} · ${r.count} 篇</div>`;
   }).join('');
   bindActivate($('#archive').querySelectorAll('.archive-item'), function () {
-    selectDate(this.dataset.date);
+    setHash('#/date/' + this.dataset.date);
   });
   bindBookmarkClicks();
   bindCards($('#feed'));
+  restoreViewState();
 }
 
 function renderBookmarkList() {
-  const all = state.report ? state.report.items || [] : [];
-  const saved = all.filter((i) => state.bookmarks.has(i.id));
+  // 跨日收藏：优先用全库 catalog，其次用本地缓存的标题，最后退回当日报告
+  const byId = new Map();
+  (state.catalog || []).forEach((i) => byId.set(i.id, i.title));
+  (state.report && state.report.items || []).forEach((i) => byId.set(i.id, i.title));
+  Object.entries(state.bookmarkTitles).forEach(([id, title]) => {
+    if (!byId.has(id)) byId.set(id, title);
+  });
+  const saved = [...state.bookmarks].map((id) => ({ id, title: byId.get(id) }))
+    .filter((i) => i.title)
+    .sort((a, b) => a.title.localeCompare(b.title, 'zh'));
   return saved.length ? saved.map((i) => `<div class="bookmark-item" role="button" tabindex="0" data-id="${esc(i.id)}">${esc(i.title)}</div>`).join('')
-    : '<p class="muted">暂无收藏（仅显示当日）</p>';
+    : '<p class="muted">暂无收藏</p>';
 }
 
 function bindBookmarkClicks() {
   bindActivate(document.querySelectorAll('.bookmark-item'), function () {
-    const card = document.querySelector(`.card[data-id="${CSS.escape(this.dataset.id)}"]`);
-    if (card) {
-      card.classList.add('open');
-      const head = card.querySelector('.card-head');
-      if (head) head.setAttribute('aria-expanded', 'true');
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    }
+    const id = this.dataset.id;
+    const card = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+    if (!card) { setHash('#/paper/' + encodeURIComponent(id)); return; }
+    card.classList.add('open');
+    state.expanded.add(id);
+    const toggle = card.querySelector('.card-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    if (toggle) toggle.focus({ preventScroll: true });
   });
 }
 
-// 全部解析：单一阅读面。分类不是独立页面，而是列表内的主题筛选。
 async function ensureCatalog() {
-  // 短时缓存避免搜索时反复请求，但回到页面时失效，做到新论文自动可见
   if (!state.catalog || Date.now() - state.catalogAt > 60000) {
     state.catalog = await api('catalog');
     state.catalogAt = Date.now();
   }
   return state.catalog;
+}
+
+function dimensionTags(dimension) {
+  const dims = (state.stats && state.stats.tag_dimensions) || state.topics.tag_dimensions || {};
+  return new Set(dims[dimension] || []);
 }
 
 async function renderAll() {
@@ -312,7 +491,12 @@ async function renderAll() {
 
   let list = [...catalog];
   if (state.type !== 'all') list = list.filter((i) => i.type === state.type);
-  if (state.topic !== 'all') list = list.filter((i) => (i.tags || []).includes(state.topic));
+  if (state.dimension !== 'all') {
+    const allowed = dimensionTags(state.dimension);
+    list = list.filter((i) => (i.tags || []).some((t) => allowed.has(t)));
+  } else if (state.topic !== 'all') {
+    list = list.filter((i) => (i.tags || []).includes(state.topic));
+  }
   list = clientFilter(list);
   const total = (i) => (i.scores || {}).total || 0;
   if (state.sort === 'latest') {
@@ -321,29 +505,34 @@ async function renderAll() {
     list.sort((a, b) => total(b) - total(a) || (b.date || '').localeCompare(a.date || ''));
   }
 
-  // 只有成规模的主题才配叫“分类”；单篇标签留在搜索里，不占筛选位
   const counts = new Map();
   catalog.forEach((i) => (i.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
   const allTopics = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const shownTopics = allTopics.filter(([, c]) => c >= 2);
+  const dimensions = Object.keys(state.topics.tag_dimensions || {});
 
   const types = [...new Set(catalog.map((i) => i.type))];
   const typeChips = [['all', '全部'], ...types.map((t) => [t, TYPE_LABEL[t] || t])].map(([v, l]) =>
     `<button class="chip" type="button" data-type="${esc(v)}" aria-pressed="${state.type === v}">${l}</button>`
   ).join('');
   const topicChips = shownTopics.map(([t, c]) =>
-    `<button class="chip" type="button" data-topic="${esc(t)}" aria-pressed="${state.topic === t}">${esc(t)} <span class="count">${c}</span></button>`
+    `<button class="chip" type="button" data-topic="${esc(t)}" aria-pressed="${state.topic === t && state.dimension === 'all'}">${esc(t)} <span class="count">${c}</span></button>`
+  ).join('');
+  const dimensionChips = dimensions.map((d) =>
+    `<button class="chip" type="button" data-dimension="${esc(d)}" aria-pressed="${state.dimension === d}">${esc(d)}</button>`
   ).join('');
 
+  captureViewState();
   main.innerHTML = `
     <section class="hero"><div class="hero-head">
       <h2 class="hero-title">全部解析</h2>
       <div class="hero-meta">
-        <span class="pill">${catalog.length} 篇收录</span>
-        <span class="pill">${shownTopics.length} 个常用主题</span>
+        <span class="pill">${catalog.length} 篇唯一论文</span>
+        <span class="pill">${shownTopics.length} 个常用规范主题</span>
+        <span class="pill">AI 生成 · 未人工核验</span>
       </div>
     </div>
-      <p class="hero-summary">所有日期的解析按时间倒序排列，点击任意条目展开完整拆解。主题用筛选而不是页面分级，少一次跳转。</p>
+      <p class="hero-summary">所有日期的解析按规范 arXiv 编号去重，同一论文只保留最新一份权威解析；折叠面板可查看实验设置、局限、相关工作定位与开发者建议。</p>
     </section>
     <div class="filters">
       <span class="filter-label">排序</span><div class="filter-group" id="sort-group">
@@ -352,12 +541,18 @@ async function renderAll() {
       </div>
       <span class="filter-label">类型</span><div class="filter-group" id="type-group">${typeChips}</div>
     </div>
+    ${dimensionChips ? `<div class="filters">
+      <span class="filter-label">知识维度</span><div class="filter-group" id="dimension-group">
+        <button class="chip" type="button" data-dimension="all" aria-pressed="${state.dimension === 'all'}">不限</button>
+        ${dimensionChips}
+      </div>
+    </div>` : ''}
     <div class="filters">
       <span class="filter-label">主题</span><div class="filter-group" id="topic-group">
-        <button class="chip" type="button" data-topic="all" aria-pressed="${state.topic === 'all'}">全部</button>
+        <button class="chip" type="button" data-topic="all" aria-pressed="${state.topic === 'all' && state.dimension === 'all'}">全部</button>
         ${topicChips || '<span class="muted">暂无成规模主题</span>'}
       </div>
-      ${allTopics.length > shownTopics.length ? `<span class="filter-hint">其余 ${allTopics.length - shownTopics.length} 个单篇主题可用顶部搜索查找</span>` : ''}
+      ${allTopics.length > shownTopics.length ? `<span class="filter-hint">其余 ${allTopics.length - shownTopics.length} 个专题标签可用顶部搜索查找</span>` : ''}
     </div>
     <div class="result-count">${list.length} 篇${list.length !== catalog.length ? ' / 共 ' + catalog.length + ' 篇' : ''}</div>
     <div class="feed" id="all-feed">${list.length ? list.slice(0, state.limit).map(cardHTML).join('') : '<div class="empty">没有匹配的解析，试试清除筛选或换个关键词。</div>'}</div>
@@ -369,8 +564,11 @@ async function renderAll() {
   main.querySelectorAll('[data-type]').forEach((el) => el.addEventListener('click', () => {
     state.type = el.dataset.type; state.limit = 20; renderAll();
   }));
+  main.querySelectorAll('[data-dimension]').forEach((el) => el.addEventListener('click', () => {
+    state.dimension = el.dataset.dimension; state.topic = 'all'; state.limit = 20; renderAll();
+  }));
   main.querySelectorAll('[data-topic]').forEach((el) => el.addEventListener('click', () => {
-    state.topic = el.dataset.topic; state.limit = 20; renderAll();
+    state.topic = el.dataset.topic; state.dimension = 'all'; state.limit = 20; renderAll();
   }));
   const moreItems = $('#more-items');
   if (moreItems) moreItems.addEventListener('click', () => {
@@ -384,6 +582,25 @@ async function renderAll() {
     else moreItems.textContent = `显示更多（还有 ${list.length - state.limit} 篇）`;
   });
   bindCards(main);
+  restoreViewState();
+}
+
+function rubricHTML() {
+  const rubric = state.topics.scoring_rubric;
+  if (!rubric) return '';
+  const rows = (rubric.dimensions || []).map((d) => `<tr>
+    <td><b>${esc(d.label)}</b><div class="muted">${esc(d.desc)}</div></td>
+    <td>${esc(d.anchors['1'] || '')}</td>
+    <td>${esc(d.anchors['3'] || '')}</td>
+    <td>${esc(d.anchors['5'] || '')}</td>
+  </tr>`).join('');
+  return `<div class="panel rubric-panel"><h3>6 维评分标准（v${esc(rubric.version || '1.0')}）</h3>
+    <p class="muted">${esc(rubric.methodology || '')}</p>
+    <div class="table-wrap"><table class="rubric-table">
+      <thead><tr><th>维度</th><th>1 分</th><th>3 分</th><th>5 分</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
 }
 
 async function renderStats() {
@@ -399,31 +616,42 @@ async function renderStats() {
   state.stats = s;
   const avg = s.avg_scores || {};
   const maxTag = Math.max(1, ...s.top_tags.map((t) => t.count));
-  const maxTrend = Math.max(1, ...s.trend.map((t) => t.count));
+  const maxTrend = Math.max(1, ...s.trend.map((t) => t.count), ...s.trend.map((t) => t.raw_count || 0));
   const barRows = [...DIM_KEYS, 'total'].map((k) => {
     const v = avg[k] || 0;
     const max = k === 'total' ? 30 : 5;
     return `<div class="bar-row"><span class="name">${k === 'total' ? '总分' : DIMENSIONS[k]}</span>
       <div class="track"><div class="fill" style="width:${(v / max * 100).toFixed(0)}%"></div></div><span class="val">${v}</span></div>`;
   }).join('');
+  const dims = s.tag_dimensions || {};
+  const tagGroups = Object.entries(dims).map(([dim, names]) => {
+    const tags = s.top_tags.filter((t) => names.includes(t.name));
+    if (!tags.length) return '';
+    return `<div class="tag-group"><h4>${esc(dim)}</h4><div class="tag-cloud">${tags.map((t) =>
+      `<span style="font-size:${(11 + t.count / maxTag * 6).toFixed(0)}px">${esc(t.name)} · ${t.count}</span>`).join('')}</div></div>`;
+  }).join('');
   main.innerHTML = `
     <section class="hero"><div class="hero-head"><h2 class="hero-title">全局统计</h2>
-      <div class="hero-meta"><span class="pill">${esc((s.date_range || []).join(' ~ '))}</span></div></div>
-      <p class="hero-summary">汇总所有每日报告，观察研究热度、评分分布与主题趋势。</p></section>
+      <div class="hero-meta"><span class="pill">${esc((s.date_range || []).join(' ~ '))}</span><span class="pill">按 arXiv 规范编号去重</span></div></div>
+      <p class="hero-summary">汇总所有每日报告，按唯一论文计算研究热度、评分分布与主题趋势；重复解析已从统计口径剔除。</p></section>
     <div class="stat-grid" style="margin-top:18px">
-      <div class="stat-card"><div class="num">${s.total_papers}</div><div class="lbl">累计收录</div></div>
+      <div class="stat-card"><div class="num">${s.total_papers}</div><div class="lbl">累计唯一论文</div></div>
       <div class="stat-card"><div class="num">${s.total_reports}</div><div class="lbl">报告天数</div></div>
+      <div class="stat-card"><div class="num">${s.dedup_removed || 0}</div><div class="lbl">剔除重复解析</div></div>
       <div class="stat-card"><div class="num">${avg.total || 0}</div><div class="lbl">平均总分（满分 30）</div></div>
-      <div class="stat-card"><div class="num">${s.top_tags.length}</div><div class="lbl">热门主题</div></div>
     </div>
     <div class="panel-grid">
       <div class="panel"><h3>6 维评分雷达</h3>${radarSVG(avg)}</div>
       <div class="panel"><h3>各维度平均分</h3>${barRows}</div>
-      <div class="panel"><h3>热门主题</h3><div class="tag-cloud">${s.top_tags.map((t) =>
-        `<span style="font-size:${(11 + t.count / maxTag * 6).toFixed(0)}px">${esc(t.name)} · ${t.count}</span>`).join('')}</div></div>
-      <div class="panel"><h3>每日论文数趋势</h3>${s.trend.map((t) =>
-        `<div class="trend-row"><span>${esc(t.date)}</span><div class="track"><div class="fill" style="width:${(t.count / maxTrend * 100).toFixed(0)}%"></div></div><span>${t.count} 篇</span></div>`).join('')}</div>
-    </div>`;
+      <div class="panel"><h3>热门主题（按知识维度）</h3>${tagGroups || `<div class="tag-cloud">${s.top_tags.map((t) =>
+        `<span style="font-size:${(11 + t.count / maxTag * 6).toFixed(0)}px">${esc(t.name)} · ${t.count}</span>`).join('')}</div>`}</div>
+      <div class="panel"><h3>每日新增论文数</h3>${s.trend.map((t) =>
+        `<div class="trend-row"><span>${esc(t.date)}</span><div class="track"><div class="fill" style="width:${(t.count / maxTrend * 100).toFixed(0)}%"></div></div><span>${t.count} 新 / ${t.raw_count || t.count} 条${t.avg_score ? ' · ' + t.avg_score + '分' : ''}</span></div>`).join('')}
+        <p class="muted">「新」指当日首次收录的唯一论文；「条」指当日报告条目数，二者差值即重复解析。</p></div>
+    </div>
+    <div class="panel-grid" style="grid-template-columns:1fr">${rubricHTML()}</div>
+    <div class="panel"><h3>数据来源与核验声明</h3><p class="muted">${esc(s.disclaimer || '')}</p>
+      <p class="muted"><a href="./api/feed.xml">RSS 订阅</a> · <a href="./api/docs">API 文档</a></p></div>`;
 }
 
 async function renderSpecials() {
@@ -436,7 +664,6 @@ async function renderSpecials() {
     main.innerHTML = '<div class="empty">专题数据加载失败，稍后重试。</div>';
     return;
   }
-  // 预加载论文目录：列表里把论文编号换成可读标题
   if (!paperIndex) {
     paperIndex = {};
     try {
@@ -451,14 +678,11 @@ async function renderSpecials() {
       </div>
       <p class="hero-summary">日报帮你跟进最新论文，专题帮你看透一个方向。每月聚焦一个主题，把来龙去脉、方法图谱、关键论文和落地实践一次讲清。</p>
     </section>
-    <div class="feed" style="margin-top:18px">${reports.length ? reports.map((r) => specialCard(r)).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>
+    <div class="feed" style="margin-top:18px">${reports.length ? reports.map(specialCard).join('') : '<div class="empty">暂无专题报告，敬请期待。</div>'}</div>
     <div id="paper-modal" class="modal" style="display:none"></div>`;
   bindCards(main);
   main.querySelectorAll('.paper-link').forEach((el) => {
     el.addEventListener('click', (e) => { e.stopPropagation(); openPaperModal(el.dataset.pid); });
-  });
-  main.addEventListener('click', (e) => {
-    if (e.target.id === 'paper-modal') closePaperModal();
   });
 }
 
@@ -539,6 +763,7 @@ async function openPaperModal(pid) {
       <h2 id="paper-modal-title">${esc(item.title)}</h2>
       ${detailHTML(item)}
     </div>`;
+    bindCards(modal);
   }
   modal.style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -555,7 +780,11 @@ function closePaperModal() {
   lastFocused = null;
 }
 
-// 模态是独立任务：Esc 可退出，Tab 不跑到背景内容里
+// 一次性委托：避免每次进入专题视图都给 #main 重复绑定 click 监听
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'paper-modal') closePaperModal();
+});
+
 document.addEventListener('keydown', (e) => {
   const modal = $('#paper-modal');
   if (!modal || modal.style.display !== 'flex') return;
@@ -568,29 +797,107 @@ document.addEventListener('keydown', (e) => {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-function refreshCurrentView() {
-  if (state.view === 'today') renderToday();
-  else if (state.view === 'all') renderAll();
-  else if (state.view === 'stats') renderStats();
-  else if (state.view === 'specials') renderSpecials();
+function setHash(hash) {
+  if (location.hash === hash) applyHash();
+  else location.hash = hash;
+}
+
+function parseHash() {
+  const raw = (location.hash || '').replace(/^#\/?/, '');
+  const parts = raw.split('/').filter(Boolean);
+  if (!parts.length) return { view: 'today' };
+  if (parts[0] === 'paper' && parts[1]) return { view: 'paper', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'date' && parts[1]) return { view: 'date', date: decodeURIComponent(parts[1]) };
+  if (['today', 'all', 'stats', 'specials'].includes(parts[0])) return { view: parts[0] };
+  return { view: 'today' };
+}
+
+function syncTab(view) {
+  document.querySelectorAll('.tab').forEach((t) => {
+    const selected = t.dataset.view === view;
+    t.classList.toggle('active', selected);
+    t.setAttribute('aria-selected', String(selected));
+  });
+}
+
+async function applyHash() {
+  const route = parseHash();
+  if (route.view === 'paper') {
+    const catalog = await ensureCatalog().catch(() => null);
+    let item = catalog ? catalog.find((i) => i.id === route.id) : null;
+    if (!item) item = findItem(route.id);
+    // 旧解析编号可能是重复条目，按规范 arXiv 编号回退到对应权威解析
+    if (!item && catalog) {
+      item = catalog.find((i) => i.canonical_id === route.id ||
+        (i.canonical_id && route.id.startsWith('paper-' + i.canonical_id)));
+    }
+    if (!item) {
+      state.view = 'all';
+      syncTab('all');
+      await renderAll();
+      $('#main').insertAdjacentHTML('afterbegin', '<div class="empty">未找到该解析，可能编号已变更。</div>');
+      return;
+    }
+    state.type = 'all';
+    state.topic = 'all';
+    state.dimension = 'all';
+    const inToday = state.report && (state.report.items || []).some((i) => i.id === item.id);
+    if (inToday) {
+      state.view = 'today';
+      syncTab('today');
+      renderToday();
+    } else {
+      state.view = 'all';
+      syncTab('all');
+      const idx = catalog ? catalog.findIndex((i) => i.id === item.id) : -1;
+      if (idx >= state.limit) state.limit = idx + 1;
+      await renderAll();
+    }
+    const card = document.querySelector(`.card[data-id="${CSS.escape(item.id)}"]`);
+    if (card) {
+      card.classList.add('open');
+      state.expanded.add(item.id);
+      const toggle = card.querySelector('.card-toggle');
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      // 深链同时把键盘/读屏焦点移入展开的卡片（P2-2）
+      if (toggle) toggle.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (route.view === 'date') {
+    state.view = 'today';
+    syncTab('today');
+    await selectDate(route.date);
+    return;
+  }
+  switchView(route.view, true);
 }
 
 async function selectDate(date) {
   state.current = date;
   state.type = 'all';
   state.topic = 'all';
-  state.report = await api('report?date=' + encodeURIComponent(date));
+  try {
+    state.report = await api('report?date=' + encodeURIComponent(date));
+  } catch (e) {
+    $('#main').innerHTML = '<div class="empty">无法加载该日期的报告。</div>';
+    return;
+  }
   renderToday();
 }
 
-function switchView(view) {
+function switchView(view, fromHash = false) {
   state.view = view;
-  document.querySelectorAll('.tab').forEach((t) => {
-    const selected = t.dataset.view === view;
-    t.classList.toggle('active', selected);
-    t.setAttribute('aria-selected', String(selected));
-  });
-  refreshCurrentView();
+  syncTab(view);
+  if (!fromHash) setHash('#/' + view);
+  window.scrollTo(0, 0);
+  if (view === 'today') {
+    renderToday();
+  } else if (view === 'all') renderAll();
+  else if (view === 'stats') renderStats();
+  else if (view === 'specials') renderSpecials();
 }
 
 function bindGlobal() {
@@ -601,31 +908,43 @@ function bindGlobal() {
   });
   $('#search').addEventListener('input', (e) => {
     state.query = e.target.value.trim().toLowerCase();
-    refreshCurrentView();
+    // 统计/专题视图没有搜索过滤，输入关键词时自动切到全库搜索（P2-1）
+    if (state.query && (state.view === 'stats' || state.view === 'specials')) {
+      state.view = 'all';
+      syncTab('all');
+      setHash('#/all');
+      renderAll();
+    } else refreshCurrentView();
   });
   $('#tabbar').querySelectorAll('.tab').forEach((tab) =>
     tab.addEventListener('click', () => switchView(tab.dataset.view))
   );
+  window.addEventListener('hashchange', applyHash);
+}
+
+function refreshCurrentView() {
+  if (state.view === 'today' || state.view === 'date' || state.view === 'paper') renderToday();
+  else if (state.view === 'all') renderAll();
+  else if (state.view === 'stats') renderStats();
+  else if (state.view === 'specials') renderSpecials();
 }
 
 async function init() {
   applyTheme();
   bindGlobal();
-  // 用户未显式选择时，跟随系统外观变化
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (!localStorage.getItem('af-theme')) applyTheme();
   });
-  // 从配置读取类型显示名；新增类型只改配置即可，无需改前端代码
   try {
-    const topics = await api('topics');
+    const [topics, reports, stats] = await Promise.all([
+      api('topics').catch(() => ({})),
+      api('reports'),
+      api('stats'),
+    ]);
+    state.topics = topics;
     if (topics.type_labels) TYPE_LABEL = topics.type_labels;
-  } catch (e) { /* 配置接口不可用时用内置兜底 */ }
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) state.catalogAt = 0;
-  });
-  try {
-    state.reports = await api('reports');
-    state.stats = await api('stats');
+    state.reports = reports;
+    state.stats = stats;
   } catch (e) {
     $('#main').innerHTML = '<div class="empty">无法加载数据，请确认后端服务已启动。</div>';
     return;
@@ -634,7 +953,10 @@ async function init() {
     state.current = state.reports[0].date;
     state.report = await api('report?date=' + encodeURIComponent(state.current));
   }
-  renderToday();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) state.catalogAt = 0;
+  });
+  await applyHash();
 }
 
 init();

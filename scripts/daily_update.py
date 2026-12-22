@@ -20,7 +20,7 @@ def build_summary(items, topics):
     areas = "、".join(dict.fromkeys(i["track"] for i in items if i.get("track")))
     if not areas:
         areas = "、".join(t.get("label", "") for t in (topics.get("arxiv", {}).get("tracks") or [])) or "人工智能、具身智能、长寿与健康"
-    return "今日精选近三年 %d 篇高影响力论文（%s），覆盖 %s 方向。以下为通俗中文深度拆解。" % (len(items), names, areas)
+    return "今日精选 %d 篇高影响力论文（%s），覆盖 %s 方向。以下为 AI 生成的通俗中文深度拆解，元数据来自 arXiv，引用具体数字请回原文核对。" % (len(items), names, areas)
 
 
 def main():
@@ -34,8 +34,13 @@ def main():
         today = sys.argv[2]
     papers = arxiv_fetch.fetch(topics)
     print("抓到 %d 篇候选论文" % len(papers))
+    # 规范去重：历史已收录的 arXiv 编号（含 v1/v2）不再重复生成解析
+    historical = {storage.canonical_id(i) for i in storage.all_items()}
     items = []
     for paper in papers:
+        if storage.canonical_id(paper) in historical:
+            print("跳过历史已收录:", paper["id"], flush=True)
+            continue
         try:
             item = report_generator.generate(paper, topics)
             item["track"] = paper.get("track", "")
@@ -43,10 +48,10 @@ def main():
             print("已解析:", paper["title"][:60], flush=True)
         except Exception as exc:
             print("解析失败:", paper["id"], str(exc)[:200], flush=True)
-    # 合并当天已有论文（如专题手动入库的），按 id 去重，避免覆盖
+    # 合并当天已有论文（如专题手动入库的），按规范编号去重，避免覆盖
     existing = storage.load_report(today) or {"items": []}
-    seen = {i["id"] for i in existing.get("items", [])}
-    fresh = [i for i in items if i["id"] not in seen]
+    seen = {storage.canonical_id(i) for i in existing.get("items", [])}
+    fresh = [i for i in items if storage.canonical_id(i) not in seen]
     merged = existing.get("items", []) + fresh
     if not merged:
         print("本次没有有效解析，跳过写入，避免生成只有评分的空壳报告。", flush=True)
@@ -55,9 +60,7 @@ def main():
     out_path = storage.data_dir() / (today + ".json")
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     index = storage.load_index()
-    dates = index.get("dates", [])
-    if today not in dates:
-        dates.insert(0, today)
+    dates = sorted(set(index.get("dates", [])) | {today}, reverse=True)
     index["dates"] = dates[:180]
     (storage.data_dir() / "index.json").write_text(
         json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
