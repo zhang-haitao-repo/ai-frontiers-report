@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-23</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-23 研究报告</h1><p class="summary">用邻域深度评论家实现去中心化多智能体有限时间收敛</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Localized Deep Neural Actor-Critic for Decentralized Multi-Agent Reinforcement Learning: Finite-Time Global Convergence Guarantees</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>3</td><td>4</td><td>3</td><td>2</td><td>5</td><td><b>21/30</b></td></tr></table>
+  <p class="oneline">用邻域深度评论家实现去中心化多智能体有限时间收敛</p>
+  <h3>背景与来龙去脉</h3><p>无线功率分配、交通信号协同、电压调节与边缘计算调度，都是设备经网络耦合的系统。网络化 MDP 把状态、动作、奖励和转移挂在图与边上：单步交互局部，影响却随时间扩散。即使只评价某台设备的动作好坏，其局部价值也可能依赖全体设备的状态—动作组合，组合数随设备数 N 指数增长，全局估计算不动。所幸局部动力学配合「按邻域决策」的策略类限制扩散速度：远处设备的影响随图距离指数衰减，价值与策略梯度可用有限跳窗口近似。前人利用该性质时，评论家多是表格、聚合或谱表示，事先固定；而训练神经网络评论家的有限时间分析又普遍要求读取全局状态。表 1 显示，固定智能体网络上「有限跳输入＋可训练深度评论家＋策略差距保证」仍是空白，实践中 MADDPG、QMIX、MAPPO 也都在读全局状态。</p><h3>核心思路</h3><p>核心洞察是把「评论家学的目标」与「策略梯度要的价值」拆开。有限跳窗口一般不是马尔可夫状态，窗口外的变量下一步会渗进来，故不存在自足的局部贝尔曼方程。作者在折扣占用分布下定义条件有限跳贝尔曼算子：以本窗口观测为条件，对即时奖励加折扣后的下一窗口价值取期望；它是 γ-压缩，不动点可由局部 TD 学到，且借空间衰减保证与全局局部价值只差一个随半径指数缩小的量。再把深度评论家的有限宽度误差纳入预算，一路传到策略差距。</p><h3>方法详解</h3><p>第一步，划视窗、截断梯度。取 κ≥max{r_R,b}（奖励耦合半径、策略半径），评论家只读 κ 跳内状态—动作，演员只汇总 κ 跳邻居的标量打分，不传原始观测；好比每人只看几条街内的仪表盘，向邻居报一个分数。远处项可删，因给定其余智能体动作时本智能体策略得分的条件期望为零，梯度偏差被界为 L_ψ c_EDP ρ^{κ+1}/(1−γ)。
+第二步，条件贝尔曼目标（关键设计）。非马尔可夫窗口好比只看门前三条街的车流，预测不了下一秒，因为街外的车会驶入。算子 T_{i,κ}f(y)=E[r_i+γf(Y_i^{κ,+})|Y_i^κ=y] 的不动点与全局局部价值相差至多 c_EDP ρ^{κ+1}/(1−γ)。每轮用几何视界独立样本跑 K 步投影半梯度 TD，β∝K^{−1/2}，Polyak 平均权重，训练后再裁剪输出。
+第三步，误差记账与演员更新。宽度 m 的 ReLU 评论家每轮重初始化，误差 ε_TD≤A_crit K^{−1/4}+χ_m，χ_m 来自线性化、切空间逼近与近似残差，不随 K 下降；演员用独立重启链预热 H_a、采 M 个样本做投影上升，无需全网同步。三类误差合成 ε_AC，在梯度占优下策略差距以 O(1/√T) 收敛到显式底板之上。</p><h3>实验设置</h3><p>合成环形 MDP：二值局部状态与动作、一跳奖励耦合 r_R=1、b=0、γ=0.9。N=8 枚举精确算回报，与四次精确梯度重启的最优参考 J_ref 比较；N∈{8,16,32,64} 用蒙特卡洛回报配对检验。三种学习者共享规则、预算与种子：Local（有限跳评论家＋局部聚合）、FI/LA（全局输入＋局部聚合）、FI/FA（全局输入＋全局聚合），以 95% bootstrap 区间分离输入与聚合范围的作用。CSMA 无线随机接入含环、环面、EuroRoad、US Power，N=8–512、κ=1，无邻居发送才算传输成功，评测最大输入维度与远程标量通信数。</p><h3>关键结论</h3><ul><li>N=8 环形 MDP 精确评测下，Local 平均参考差距 0.1142 [0.032,0.214]，优于 FI/LA 的 0.3472 [0.179,0.544] 与 FI/FA 的 0.5134 [0.378,0.680]，评论家仅用 32 个编码坐标中的 12 个。</li><li>配对 Local−FI/LA 差值在 N=8、16 的 95% 区间含 0，N=32 为 0.072 [0.023,0.129]、N=64 为 0.150 [0.103,0.197]；固定预算下局部输入优势随网络变大，但作者提醒不能单独归因于维度。</li><li>CSMA 在 N=512、κ=1 时最大局部评论家输入为环 12、环面 20、EuroRoad 44、US Power 60，对照全局输入 4N=2048；每演员批次远程标量通信至多 MΔ_G。</li><li>评论家误差 ε_TD≤A_crit K^{−1/4}+χ_m，χ_m 不随样本数 K 下降；定理 4.5 在梯度占优下给出 O(1/√T) 策略差距收敛率，但止步于显式底板 B_fixed/√μ。</li><li>局部梯度偏差受 L_ψ c_EDP ρ^{κ+1}/(1−γ) 约束，有界度图上单智能体输入与消息数只随 κ 跳邻域增长；但 EuroRoad、US Power 最大度在 N=64→512 时由 8→10、9→14，输入维度随之上升。</li></ul><h3>局限与争议</h3><p>作者承认的边界：比较对象是 b 局部策略类内最优 J_b^★，而非全体策略最优；策略差距有由局部化、有限宽度 χ_m 与兼容优势残差 ε_bias 构成的正底板；理论依赖指数衰减（附录 B.1 充分条件 ρ=γ^{1/(1+b)}）、梯度占优、可重置仿真器与独立几何视界采样，ε_app(m) 为假设而非推导。附录 A.2「Limitations」正文在可获取页面中未披露。补充看，学习质量仅在 N=8 精确评测、最大 N=64 配对验证，512 规模只测结构量；非合作奖励、时变拓扑与无重置在线系统未覆盖，所谓「全局收敛」实为局部策略类内的近似最优。</p><h3>与已有工作的关系</h3><p>论文立于两条线的交点：Qu 等（2020a,b）的指数衰减与有限跳局部化、Wang 等（2026）的线性随机特征条件贝尔曼目标，回答了非马尔可夫窗口如何学价值；深度 actor-critic 的神经 TD 线性化分析提供有限宽度误差工具。表 1 标明前人缺口：Qu 等、Ren 等（2025）、Wang 等（2026）保住有限跳却用固定表示；Gu 等（2025）、Zhang 等（2025）训练神经网络却转向均场网络或全局输入；MADDPG、QMIX、MAPPO 亦读全局状态。本文首次在固定智能体网络上兼得有限跳输入、可训练深层评论家与策略差距保证。</p><h3>一句话解读</h3><p>对普通读者：几百台设备协同决策时，不必每台都看清全网。每台只看附近几跳、只向邻居交换一个打分数字，配上神经网络评价器，同预算下效果不输甚至优于「看全图」，网络越大越明显。但别把「有限时间全局收敛」当成找到绝对最优：它只保证在局部决策规则内逼近最好，离最优还差多少由显式误差账单写明，且训练依赖能反复重置的仿真器。</p><h3>给普通用户的建议</h3><p>给使用者的清单：画出系统耦合图，测出奖励半径 r_R 与策略半径 b，取 κ≥max{r_R,b}，有界度网络可从 κ=1 起步；统计最大 κ 跳邻域规模 n_κ，估算单节点输入 n_κ d_0 与通信量；用相同种子与预算做「局部输入 vs 全局输入」配对消融，并给差值做 bootstrap 区间；若回报提前平台化，优先加大宽度 m 或半径 κ，而非只加迭代数 T，因为有限宽度底板不随 K、T 消失；若节点最大度随规模增长，单节点开销也会涨。</p><h3>给开发者的建议</h3><p>给开发者的清单：按算法 1 实现条件贝尔曼目标，用折扣占用分布的几何视界重启样本；每轮重初始化宽度 m 的 ReLU 评论家，跑 K 步投影半梯度 TD（β∝K^{−1/2}）并 Polyak 平均，裁剪只在训练后；归一化单射编码加零填充固定 d_κ=n_κ d_0；κ 跳内只广播裁剪标量 q_{j,t,ℓ}，演员按 ψ_i·Σ_{j∈N_i^κ}q_j 形成方向，以 α≤1/L_J 投影上升，无需全网同步；演员重启链独立、预热 H_a；预算按 T=O(ε^{−2})、K=O(ε^{−4})、M=O(ε^{−2})、H_a=O(log(1/ε))；分项记录误差以定位底板。注意构造评论家样本需 κ+b 跳观测。</p>
+  <p><a href="https://arxiv.org/abs/2612.33575v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

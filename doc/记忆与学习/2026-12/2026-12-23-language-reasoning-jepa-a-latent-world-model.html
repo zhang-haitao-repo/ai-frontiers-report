@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-23</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-23 研究报告</h1><p class="summary">让语言模型先在脑中预演再落子</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Language-Reasoning JEPA: A Latent World Model for Planning over Language</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>2</td><td>4</td><td>3</td><td>3</td><td>5</td><td><b>21/30</b></td></tr></table>
+  <p class="oneline">让语言模型先在脑中预演再落子</p>
+  <h3>背景与来龙去脉</h3><p>语言模型解题靠一个词接一个词地续写，每一步按概率挑最顺的说法，并不先明确预判「这一步会把问题带到什么状态」。这像下棋时不先在脑子里摆几步，全凭直觉落子，因此长链推理中常出现绕回旧状态、前后自相矛盾的问题（引言 cited Wang et al., 2023b 等）。与之相对，机器人与视觉规划早有「世界模型」：先想象动作后的画面，再挑离目标最近的动作，其中 JEPA 只在潜空间预测结果向量、不生成图像（LeCun, 2022；V-JEPA 2；DINO-WM；LeWorldModel）。把这套思路搬到语言上有两道坎：一句话只透露问题状态的一小部分，必须结合整段历史推断；而且「预测得准」并不自动保证潜空间里「离目标近」就代表真的接近答案（论文命题 1）。在长链推理与长度泛化成热点的当下，作者想验证：不靠堆概率，也能否让模型在动笔前评估后果。</p><h3>核心思路</h3><p>把「推导一步」当作动作，把这一步产生的句子当作动作后果，训练一个只预测后果向量表示的世界模型，而非生成文本；再配一个用时序差分学习的「还剩几步」能量头。测试时先在想象里试走若干条候选路径，挑想象状态能量最低的那条，只执行第一步，看到真实反馈后重新规划。关键洞察是：把语言推理从「猜下一句最通顺的话」改造成「在脑内沙盘里先试走、再落子」的规划问题，比较的是问题状态的向量距离，而不是字面相似度。</p><h3>方法详解</h3><p>分三步。
+1）把文本变成状态与动作：编码器把「题目＋已得结论」的历史编码成向量 z_t，把候选规则句或计算句当作动作 a_t，预测器由 (z_t, a_t) 估出下一状态的向量 ẑ_{t+1}。例如「7 支红笔、4 个绿杯子，蓝书是二者之和」，执行「蓝书＝7＋4」后得到「蓝书 11 本」，模型只学这句话对应的向量，不学把它逐字写出来。
+2）防止偷懒与保证距离可用：若不加约束，把所有句子编成同一个向量就能零误差「预测」。作者沿用 LeJEPA 的 SIGReg，把嵌入分布拉近标准高斯；训练时除最短解外还采样反事实动作及其后续（测试时不可见）。但命题 1 指出预测损失本身无法决定潜空间距离，所以必须联合训练评分头。
+3）能量头与想象规划：能量头用时序差分估计「距解出还差几步」；规划器用 iCEM 采样 128 条序列、迭代 3 次，向前想象 1/2/4/8 步，执行最优序列的第一步并观察真实结果再重规划。去掉能量头时，退化为「让想象状态尽量靠近已解问题向量」，类似机器人对着目标图规划。</p><h3>实验设置</h3><p>两个纯文本合成环境。一是 FSA 分层规则演绎：每题列 40–80 条规则，L 层最短需 2L−1 次应用；训练 6–10 层，测试 11–16 层。二是 iGSM 风格依赖图算术：数值模 23，训练 3–9 步、6–12 个变量，另测 10–15 步（20–32 变量）与 17–24 步更大题。评测为「b 倍最短步数内解出比例」（b=1 即最短解）和 overshoot（实际步数÷必要步数）。基线含 5M–90M GPT 式语言模型（按每 token 平均对数概率选步）、循环与句子级语言模型、似然前瞻、冻结语言模型挂价值头或能量头、语义世界模型、随机与首个可行策略、未训练编码器；LR-JEPA 为 10M–90M，至少 3 个种子各 100 题。</p><h3>关键结论</h3><ul><li>长链外推明显拉开差距：训练 6–10 层、测 11–16 层，1.25 倍预算内 LR-JEPA（TD 头，10M）达 1.00，50M 语言模型仅 0.12±0.06，20M 与 90M 均为 0.00；要求最短解时 LR-JEPA 约 0.51，语言模型全为 0。</li><li>差距不在拟合能力而在外推：在训练过的 6–10 层题目上，所有语言模型与 LR-JEPA 在 1.25 倍预算内都是 1.00，且语言模型全部找到最短解；一旦加长，概率续写便迅速失灵。</li><li>前瞻越深越见真章：想象 1、2、4、8 步时，LR-JEPA 的 TD 头始终 1.00；把同一能量头挂在冻结语言模型上，却从 1.00 跌到 0.00，因为后者不预测未来状态，深前瞻下候选得分几乎无差别；语言模型似然前瞻最多约 0.12。</li><li>潜空间本身可用于规划：iGSM 训练长度上，仅按目标距离规划在 1.5 倍预算内达 0.52±0.08，随机策略 0.36、未训练编码器 0.38；去掉 SIGReg 或预测损失后回落到 0.35–0.37，说明两项训练目标缺一不可。</li><li>但优势并非全面：17–24 步 iGSM 题上 TD 头 overshoot 随前瞻从 2.01 降到 1.78（1.00 才是最优）；训练规模 iGSM 上语言模型在 1.5 倍预算内达 0.89，远超目标距离的 0.52，而 10–15 步长题所有策略都不超过 0.13。</li></ul><h3>局限与争议</h3><p>作者自承：环境是合成且确定性的，每步都给定候选动作列表，另有「 oracle 执行器」精确算出每一步（含反事实）后果；目标距离规划还需直接拿到已解问题状态作为目标， akin 机器人里的目标图。理论上，预测准确率不决定潜空间距离（命题 1），且目前只做到句子级短步，层级化到段落与开放文本未验证。补充批判：iGSM 上目标距离明显弱于监督语言模型，TD 头 overshoot 仍接近两倍，离「最优规划」很远；冻结语言模型加能量头在 1 步前瞻就达 1.00，说明部分收益可能来自评分头而非世界模型本身；iCEM 128 序列×3 迭代×多步前瞻带来不小推理开销；真实语言没有现成动作集与即时正确反馈，附录 E 的自然文本试验只是概念验证，开放生成下的误差累积尚未检验。</p><h3>与已有工作的关系</h3><p>论文站在 LeCun 的 JEPA 世界模型谱系上（LeCun, 2022；LeJEPA 的 SIGReg；V-JEPA 2、DINO-WM、LeWorldModel），把「在潜空间比较想象未来与目标」从图像搬到文本，同时呼应 MuZero、TD-MPC2 式的潜空间规划与时序差分估值。与语言模型侧的多条路线做了对照：循环与句子级语言模型、按似然前瞻、以及给冻结语言模型挂价值头或排序头。它要补的空白是：光让模型预测下一状态不够，还得让「距离」对应「离答案还有多远」。相较只提高下一步概率或事后打分的做法，本文用联合训练的世界模型＋能量头同时提供后果预测与代价估计，但整体仍属合成环境下的概念验证。</p><h3>一句话解读</h3><p>对普通读者来说，这篇论文想让 AI 像下棋高手那样先在脑中试走几步再落子，而不是凭语感一路写下去。在规则清晰的演绎题里，「先想象、再执行」在比训练更长的题目上稳住了成绩，而用同样答案训练的语言模型一变长就迷路。但要清醒看待：目前的棋盘由人列好可走步骤、由程序精确告知每步后果，离自由写作和开放问答还有距离。它最有价值的是指明一个方向——让模型学会评估「这一步是让我离答案更近还是更远」，而不只是「这句话读起来最顺」。</p><h3>给普通用户的建议</h3><p>可操作清单：1）做多步推理时别只看最终答案，要求模型每步后列出「当前已知什么、还差什么」；2）把候选下一步显式列成清单再逐条评估，这更贴近本文有效的设置；3）警惕重复回到旧状态或前后矛盾，可让模型维护一张状态表并回读核对；4）任务若能形式化为规则或依赖图，优先配可验证执行器（计算器、规则引擎）逐步给反馈，而非纯文本续写；5）评估模型别只看训练长度的成绩，主动造更长的同类题测试外推；6）目前没有可直接安装的通用推理插件，别把该方法当成现成产品。</p><h3>给开发者的建议</h3><p>技术建议：1）接入现有语言模型前，先定义动作空间与可观测状态转移，否则预测器没有清晰监督目标；2）编码器防坍缩不可省，SIGReg 消融显示去掉后目标距离降到 0.35（完整为 0.52）；3）预测器与能量头要联合训练，冻结编码器后补 TD 头仅 0.78±0.10，随机冻结只有 0.05；4）训练时加入反事实动作 rollout；若测试时无法枚举动作，可按作者建议由语言模型生成候选、由 JEPA 排序；5）留意候选数×前瞻步数×CEM 迭代的推理成本，并针对预测歧义设计让距离对应剩余步数的目标；6）iGSM 上目标距离远弱于监督语言模型，落地宜用 TD 头或混合监督。</p>
+  <p><a href="https://arxiv.org/abs/2612.35332v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
