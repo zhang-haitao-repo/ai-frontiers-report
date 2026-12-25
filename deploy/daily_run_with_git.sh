@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 每日生成 + 自动提交推送，供 cron 调用。
+# 每日生成 + 飞书通知 + 自动提交并经 GitHub API 推送，供 cron 调用。
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GIT=/usr/bin/git
@@ -14,16 +14,14 @@ for i in 1 2 3; do
 done
 [ "$ok" -eq 1 ] || { echo "生成三次均失败，本次跳过" >&2; exit 1; }
 
+# 飞书通知放在 push 之前：避免 GitHub 推送失败导致通知被跳过；通知失败不影响主流程
+/usr/bin/python3 scripts/notify_wechat.py "$(date +%F)" || true
+
 # 有文件变化才提交
 if [ -n "$($GIT status --porcelain)" ]; then
   $GIT add -A
   $GIT commit -m "Auto-commit daily report $(date +%F)"
 fi
 
-# 推送本地领先远程的提交（包含上次推送失败后的重试）
-if $GIT log --oneline origin/main..HEAD | grep -q .; then
-  $GIT -c credential.helper='store --file=/home/zht/.git-credentials' push origin main
-fi
-
-# 微信推送（Server酱）。未配置 SendKey 时脚本自行跳过；推送失败不影响报告流程
-/usr/bin/python3 scripts/notify_wechat.py "$(date +%F)" || true
+# 通过 GitHub REST API 推送（本机 github.com:443 不稳定，git push 常超时/被拒）
+/usr/bin/python3 scripts/push_github_api.py
