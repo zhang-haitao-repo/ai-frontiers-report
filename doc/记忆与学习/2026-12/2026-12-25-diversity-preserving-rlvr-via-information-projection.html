@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-25</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-25 研究报告</h1><p class="summary">用信息投影保住RLVR中的正确解法多样性</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Diversity-Preserving RLVR via Information Projection</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>3</td><td>2</td><td>5</td><td><b>22/30</b></td></tr></table>
+  <p class="oneline">用信息投影保住RLVR中的正确解法多样性</p>
+  <h3>背景与来龙去脉</h3><p>RLVR（用可自动判对错的奖励做后训练）在 DeepSeek-R1 之后成为推理模型标配，GRPO 是最常用的实现。它确实能拉高单次答对率 Pass@1：本质上把概率往“已经能答对”的样本上搬。但 Yue 等（2025）发现，GRPO 训练后的模型在大采样预算下 Pass@k 反而不如基座；Huang 等（2025）把这类现象称为“锐化”，Wu 等（2026）进一步指出答案层面的多样性会下降，哪怕 token 熵还在升高。症结在于判题器只区分对错，对多个同样正确的解法一视同仁，而 softmax 式更新会放大基座中本就存在的概率差距：常见解法越来越常见，冷门但同样正确的路被挤掉。当推理依赖多次采样、自洽投票或 best-of-k 时，这种覆盖收缩代价很高。以往修补（裁剪、熵正则、难例重加权）多是启发式，缺少一把根本标尺：在达到指定答对率的前提下，究竟哪种策略才算改动最小？本文借信息投影（Bregman, 1967；Censor and Lent, 1981）回答这一问题，并于 2026 年 12 月 23 日以 arXiv 预印本发布。</p><h3>核心思路</h3><p>关键洞察是把“保多样性”改写成几何约束：以基座模型为参照，在固定期望奖励的所有策略里，挑与基座散度最小的那个；散度可取 KL，也可推广为一族 β-Bregman 散度。KL 投影有个漂亮性质——在“正确答案”集合内部，各解法的相对比例应原封不动，只改变答对与答错之间的总概率质量。据此作者提出 βBPO，用表示式更新抵消样本频率带来的额外推力，使训练沿投影流而非 GRPO 的锐化方向前进。</p><h3>方法详解</h3><p>第一步，把训练翻译成“最小搬运”。把基座的概率分布想象成一张原始地图，训练是把概率质量搬到“答对”区域；信息投影要求只做必要搬运，不把人全挤到最热闹的那条路口。给定目标期望奖励就画出一条等高线，线上离原地图最近的点即理想策略，“近”用 KL 或 β-Bregman 散度衡量。
+第二步，定位 GRPO 的偏差。在单上下文、二值奖励的表格模型里（第 4.1 节），假设一道题有 A、B 两种正确解法，基座给 0.3 与 0.1（3:1），其余 0.6 给错解。理想 KL 投影会把错解的部分质量转给 A、B，但仍按 3:1 分配，例如 0.6 与 0.2。GRPO 的 softmax 梯度却给更常出现的 A 更大的 logit 增量，把 3:1 越拉越大（图 1），相当于把“常见”误当成“更对”。
+第三步，βBPO 的修正。它用基于表示的更新取消频率因子：β=1 时 A、B 获得相同的相对推动，3:1 被保留，在每个已达成的奖励水平上都最小化与基座的 KL（图 1、附录算法 2 与 4）；β 可调即得到一族投影动力学。实用版是经验投影流，随组大小 G 增大、步长 η 递减收敛到精确流（第 4 节、附录 E.5）。核心设计点是把“该给多少梯度”与“该样本本来多常见”解耦，并显式以基座为参考，而不只靠熵正则。</p><h3>实验设置</h3><p>三套实验：Hyper-grid（Sinha 等，2026）可精确刻画训练后的策略；HypoSpace 基准；数学推理后训练用 Qwen2.5-Math-1.5B、Qwen3-4B、Qwen3-8B，数据在 MATH 与 DAPO 上。评测看期望奖励、Pass@1、大采样预算下的 Pass@k、与基座的 KL 散度及 KL-准确率帕累托前沿。对比基线含 GRPO 及附录 C.1.1 的“其他基线”（具体名单节选未披露）；另做 β 消融（C.2.2）、组大小消融（C.1.2）、熵正则影响（C.2.3）及与 MaxRL 结合（Tajwar 等，2026）。代码仓库与随机种子原文未披露。</p><h3>关键结论</h3><ul><li>在单上下文二值奖励的表格模型里，KL 信息投影保持每个奖励集合内的动作条件分布；GRPO 的 softmax 更新却把 A、B 原本 3:1 的正确解比例进一步拉大，因此达不到信息投影。</li><li>βBPO 取 β=1 时取消频率因子，在相同准确率下保留图 1 中 A、B 的 3:1 比例；理论上精确投影流在每个已达成的奖励水平都最小化与基座的所选散度，附录算法 2 与 4 给出一般 β 的更新。</li><li>βBPO 的实际更新是经验投影流，论文证明随组大小 G 增大、步长 η 递减，它收敛到精确投影流，把理论保证与可训练算法接起来；有限 G 下的收敛速率原文节选未给出数字。</li><li>在 Hyper-grid 与 HypoSpace 上，βBPO 达到接近最优的期望奖励，同时保留高奖励动作之间的多样性，并在训练过程中维持最小散度，说明高奖励与不丢多样性并不必然冲突。</li><li>数学推理中 βBPO 保持有竞争力的 Pass@1，同时改善大采样预算下的 Pass@k，Qwen3-8B 上 Pass@512 最多提升 6.5%，并落在 KL-准确率帕累托前沿；与 MaxRL 结合还能带来额外的多样性增益。</li></ul><h3>局限与争议</h3><p>摘要与全文节选未显式列出局限性，以下为基于文本的边界判断。理论保证主要集中在单上下文、二值奖励的表格模型与精确投影流；真实 LLM 是多上下文、长序列、奖励连续且掺有格式与长度因素，经验流又依赖较大的组大小 G 与递减步长 η，有限算力下的偏差量级原文未披露。其次，方法用“与基座的散度”代理多样性，隐含假设基座分布值得保留；若基座带有系统性错误或不良风格，保真会把这些缺陷一起留住。再次，β 取值与表示方式（附录 C.2.2、C.2.4）会影响结果，跨任务迁移成本未知；6.5% 属“up to”的上限表述，依赖具体模型与设置。最后，本文为 2026 年 12 月预印本，代码与独立复现信息节选未披露，在代码、工具调用等其他可验证域的泛化仍待检验。</p><h3>与已有工作的关系</h3><p>论文站在两条线上：信息投影与 Bregman 散度（Bregman, 1967；Censor and Lent, 1981），以及 RLVR/GRPO 后训练（Shao 等，2024；Guo 等，2025）。它直接回应 Huang 等（2025）的锐化刻画、Yue 等（2025）的大 k 覆盖下降与 Wu 等（2026）的答案级多样性衰减。相比 Pass@k 感知优势估计（Chen 等，2025）、轨迹重加权（Zhu 等，2025a；Tajwar 等，2026）、探索目标（Tuyls 等，2026）与针对模式坍塌的逆概率校正（Sinha 等，2026），本文不靠启发式鼓励探索，而是先定义“给定奖励下离基座最近”的目标策略，再从投影动力学推导更新。DAPO、Dr. GRPO 等主要修训练稳定性，本文修的是多样性，且可与 MaxRL 的跨 query 方法叠加。</p><h3>一句话解读</h3><p>可以把 RLVR 后的模型想成一位刷题学生：训练让它更常写出自己最顺手的那一种解法，单次考试分数涨了，但换条思路的能力退了。若只问一次，答对即可；若允许试 512 次再挑最好答案，手里握着几条不同的正确路反而更值钱。这篇论文的价值在于给出一条不靠运气的规则：涨准确率时只挪动必须挪动的那部分概率，别把基座里并存的解法配比洗掉。对普通读者的提醒是，多样性不是免费午餐，它主要在大采样预算下兑现，且目前只在数学等可判对错的任务上得到验证。</p><h3>给普通用户的建议</h3><p>1) 按用途定指标：只要一次命中看 Pass@1，允许重试或投票就看大 k 的 Pass@k；2) 对同一批题让基座与微调模型各采样几十到几百次，既统计“至少答对一次”的比例，也数去重后的正确解法种类，别只看文字花样或熵高低；3) 需要备选方案、代码多解或决策建议时，优先选大 k 覆盖更好的检查点，并用自一致性投票兑现多样性；4) 若模型总复述同一套路，单纯调温度往往只在错解里加噪，更该换模型或明确要求列举不同思路；5) 论文增益来自特定模型与数学任务，别默认所有产品场景都能白拿提升。</p><h3>给开发者的建议</h3><p>1) 先做诊断复现：在单上下文二值奖励的表格设置或小模型上，比较 GRPO 与 KL 投影时正确集内的条件分布，量化 A/B 比例漂移；2) 实现 βBPO 的表示式更新（附录算法 2、4），从 β=1 起步，以基座为参考，系统做 β 与熵正则消融（C.2.2、C.2.3）；3) 盯住经验流前提：组大小 G 增大、步长 η 递减，做组大小消融（C.1.2）并记录有限 G 的偏差；4) 评测同时报 Pass@1、大 k Pass@k、与基座的 KL 及 KL-准确率帕累托前沿，避免只报单次准确率；5) 可试验与 MaxRL 等跨 query 重加权叠加；6) 节选未披露代码、种子与完整超参，复现需自行锁定。</p>
+  <p><a href="https://arxiv.org/abs/2612.38168v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
