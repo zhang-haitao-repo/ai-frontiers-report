@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-26</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-26 研究报告</h1><p class="summary">AI 会算单因素，却学不会因素如何相互作用</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>The additive illusion of artificial intelligence in scientific discovery</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>3</td><td>2</td><td>5</td><td><b>22/30</b></td></tr></table>
+  <p class="oneline">AI 会算单因素，却学不会因素如何相互作用</p>
+  <h3>背景与来龙去脉</h3><p>AI 在蛋白结构、无机晶体、行为调查、催化产率和抗癌药组合上不断刷新整体预测精度，「高分模型可接管自动实验室」几乎成为共识。但科学学审计指向反面：Hao 等人、Messeri 与 Crockett 以及多样性收窄、颠覆性下降的研究显示，AI 抬高个人产出，却收缩了集体探索广度；已有解释多归为社会学上的扎堆。本文把问题拉回预测本身：任何多因素实验都有两块——单因素各自起作用的「加性部分」（药物平均效力、催化剂常见活性），频繁易学；超出简单相加的「交互部分」（两药协同、催化剂与底物专一匹配），稀疏却正是理论分叉与意外发现的所在。当总分被占大头的单因素托起，模型完全可能高分却不懂系统；在 2026 年模型进入闭环筛选的当下，这直接决定实验室会漏掉什么。</p><h3>核心思路</h3><p>作者用正交方差分析把「真实结果」和「模型预测」同时拆成互不重叠的两块：单因素效应之和 P_add，以及残差交互 I−P_add，两块平方误差可直接相加。两项误差独立，因此只要预测交互的误差大于交互信号本身的波动，把所有预测交互归零反而严格降低整体误差——这就是「叠加幻觉」。2×2 例子最直观：换条件时真实增幅为 30 与 50，模型预测成 50 与 30，平均主效应同为 +40 却把交互从 +20 翻成 −20，仅归零交互就让每格误差从 10 减半到 5。</p><h3>方法详解</h3><p>审计分三步，核心是「别让单因素拖着交互一起算总分」。
+
+第一步，先拆卷再判卷。如同改卷时把常规计算与最后一道综合题分开计分，作者在交叉验证每折内先冻结预测、做正交分解，再抽取留出样本并剔除主效应漂移。这样纯加性零模型必须精确落在误差比 1.00×、归零变化 0.0%，拼接预测还满足机器精度下成立的交叉项恒等式（补充材料 1）；否则「归零能降误差」可能只是拆法不干净的假象。
+
+第二步，三个互补指标加噪声天花板。相关系数 r 看方向，误差比 MSE_int/Var_obs 看幅度（1.0 等于预测零交互），归零变化看整表最终误差：r 是指南针，误差比是步幅，归零变化才是终点成绩。再配重复测量噪声上限 r_ceil、加性零模型、原始／秩正态／logit 标度与聚类 95% 置信区间——0–100% 产率这类有界刻度像量程封顶的秤，会压扁差异、掩盖缺口。
+
+第三步，逼模型离开训练邻域：留一配体、未见药对、2021 年前后分时段，并以独立人类预测者和跨模型错误相关性作对照。</p><h3>实验设置</h3><p>五个领域：行为学（Ashokkumar 的 Nature 档案及 2026 年发布，12 个完整＋5 个嵌入析因＝17 项研究、258 单元）、催化（Buchwald–Hartwig 与 Suzuki–Miyaura，9,715 个反应）、肿瘤药组合（O'Neil 的 22,737 组测定、38 药、39 细胞系、561 匹配对）、蛋白双突变、Norman 2019 单细胞扰动。模型含 GPT-4、GPT-6 Astra、Claude Fable 5、Gemini 4 Argon、DeepSeek-R1-32B、十款 2026 商用大模型、ChemBERTa、ECFP4 MLP、HistGBDT、分子图网络与蛋白基础模型，以及 1,046 名人类参与者的 8,063 次预测；基线为加性零模型与噪声上限，按 r_add、r_int、误差比和归零 ΔMSE 评测。肿瘤、蛋白、单细胞细分结果及闭环细节在节选中截断，具体数值「原文未披露」。</p><h3>关键结论</h3><ul><li>行为学 17 项研究里，加性效应解释方差中位数 93.7%，交互仅 6.3%；四款模型 r_add 达 0.85–0.88，r_int 却只有 −0.09 到 +0.02，误差比 1.23–2.22×，归零交互使整表 MSE 降 4.1%–12.3%。</li><li>重复测量噪声上限为加性 r_ceil=0.98、交互 0.64；6 项 F≥2.0 研究上五组模型 r_int 全负（−0.02 至 −0.24），归零降误差 4.3%–24.3%；11 项 2021 年后或未发表研究加性相关 0.88–0.91，误差比却升到 1.86–7.37×。</li><li>汇总 8,063 次预测、1,046 名人类：人类交互方向优于大模型集成（+0.10 对 −0.03），符号准确率 57.8% 对 44.6%，高 13.2 个百分点；但幅度过大，误差比仍达 2.09×，归零同样降误差 15.2%。</li><li>9,715 个催化反应中，模型对见过的配体组合误差比 0.36–0.87×，但留一配体后所有非线性模型都超 1.0×（Buchwald–Hartwig 1.07–2.97×，Suzuki 1.13–1.63×）；logit 产率下归零让 ChemBERTa 误差降 18.0%。</li><li>摘要指出，扩大规模与测试时推理都补不上缺口：新大模型只磨尖单因素，推理反而放大交互误差；0–100% 产率上限与竞争模型共享的相关错误掩盖问题，闭环挑高分组合会抬升短期产出却漏掉最强协同。</li></ul><h3>局限与争议</h3><p>论文自陈的边界包括：0–100% 产率等有界刻度压缩差异、竞争模型共享相关错误而独立人类不共享、测量噪声天花板限制交互可分辨性。补充的批判性边界：一，正交分解依赖设计的正交与平衡，现实非平衡、混杂数据未必拆得干净；二，「交互归零」是误差诊断而非部署配方，直接抹掉交互恰恰会毁掉协同发现，它只说明现有数据下交互预测得不偿失，不等于交互不存在；三，人类预测者幅度同样过大，「人类更好」只在方向成立；四，节选在肿瘤、蛋白、单细胞结果与闭环细节处截断，且未披露代码、折划分与随机种子，可复现性无法核验；五，2026 商用模型与公开基准或有训练重叠，2021 年前后分段只是间接提示。</p><h3>与已有工作的关系</h3><p>工作站在统计学析因设计与正交方差分析之上，把经典的「主效应＋残差交互」分解反过来用作 AI 预测审计；并接上科学学审计（Hao 等人、Messeri 与 Crockett，及多样性收窄、颠覆性下降的证据），把「AI 提高个人产出却收缩集体探索」从社会学解释推进到预测误差结构解释。它也把单细胞扰动与调查模拟中的零散线索统一为一条可检验判据，并与 Scaling Law、测试时推理两条主流路线正面碰撞：后者优化总分，而非误差构成。</p><h3>一句话解读</h3><p>普通读者最该记住：总分 95 分的 AI，可能只是把每种配料单独的作用背熟了，却不懂配料之间的化学反应。像菜谱助手知道「盐多更好吃」「糖多更好吃」，却算不出两者同放会怎样；而配药、筛催化剂或改基因时，真正的新发现常藏在「一起放」那一格。实验室若只按高分挑组合，短期产出好看，测试却越挤在本来就强的单因素附近，漏掉最亮眼的协同。合理分工是：让 AI 优化已摸清的单项，把组合探索交给独立判断、完整对照与模型分歧。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：一，看到「准确率很高」先问分数里多少来自单因素、多少来自组合，别把整体分当机制理解；二，保留完整对照，单因素组与组合组都要有，否则交互无从测量；三，留一份不参考 AI 的独立人工判断，免得团队被同一模型带偏；四，把多个模型的分歧当成优先测试对象而非噪声；五，闭环筛选给「高分组合」和「未探索组合」分别留预算；六，警惕 0–100% 产率、评分上限这类压平差距的有界刻度。</p><h3>给开发者的建议</h3><p>给开发者的清单：一，固定上报 r_add、r_int、MSE_int/Var_obs（1.0 即零交互基线）与归零后的整表 ΔMSE；二，按折内四阶段流程冻结预测、剔除主效应漂移，使加性零模型精确落在 1.00× 与 0.0%，并校验补充材料 1 的交叉项恒等式；三，同时评估原始／秩正态／logit 标度，附噪声上限 r_ceil 与聚类自举置信区间；四，加入留一配体、未见药对、时间切分等外推评测；五，量化模型间及相对独立人类的误差相关；六，主动学习里把主效应优化与交互探索拆成两个采集函数；七，公开代码、折划分与种子。</p>
+  <p><a href="https://arxiv.org/abs/2612.40334v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
