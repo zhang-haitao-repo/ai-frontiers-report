@@ -77,7 +77,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/search":
             return self._json(storage.search(query.get("q", [""])[0], query.get("limit", ["50"])[0]))
         if path == "/api/feed.xml":
-            return self._text(storage.rss_feed(query.get("limit", ["30"])[0]), "application/rss+xml; charset=utf-8")
+            base_url = storage.public_base_url(
+                self.headers.get("Host"),
+                self.headers.get("X-Forwarded-Proto"),
+            )
+            return self._text(
+                storage.rss_feed(query.get("limit", ["30"])[0], base_url=base_url),
+                "application/rss+xml; charset=utf-8",
+            )
         if path == "/api/docs":
             return self._json(API_DOCS)
         if path == "/api/leaderboard":

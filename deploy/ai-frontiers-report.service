@@ -1,11 +1,12 @@
+# systemd 用户服务示例：把路径改成你克隆本仓库的位置后，复制到 ~/.config/systemd/user/
 [Unit]
 Description=AI Frontiers Report Backend
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/git-repo/ai-frontiers-report
-ExecStart=/usr/bin/python3 %h/git-repo/ai-frontiers-report/backend/server.py
+WorkingDirectory=%h/ai-frontiers-report
+ExecStart=/usr/bin/python3 %h/ai-frontiers-report/backend/server.py
 Restart=always
 RestartSec=5
 

@@ -46,7 +46,7 @@ def _paper_brief(item):
 
 
 def main():
-    cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
+    cli = storage.load_settings().get("codebuddy_cli") or "codebuddy"
     targets = []
     for path in sorted(storage.data_dir().glob("*.json")):
         if path.name == "index.json":

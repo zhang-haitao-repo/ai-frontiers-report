@@ -76,7 +76,10 @@ def _fetch_query(query, cfg, limit, sort_by="submittedDate"):
         "sortBy": sort_by,
         "sortOrder": "descending",
     }
-    headers = {"User-Agent": "ai-frontiers-report/1.0 (personal arXiv digest; contact: zht@localhost)"}
+    ua = storage.load_settings().get("arxiv", {}).get(
+        "user_agent", "ai-frontiers-report/2.1 (personal arXiv digest)"
+    )
+    headers = {"User-Agent": ua}
     resp = None
     for attempt in range(4):
         try:

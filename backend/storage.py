@@ -396,11 +396,21 @@ def bibtex(item):
     return "\n".join(lines)
 
 
-def rss_feed(limit=30):
+def public_base_url(host=None, proto=None):
+    """对外站点根 URL：优先 settings.server.public_url，否则按请求 Host 推导。"""
+    configured = (load_settings().get("server", {}).get("public_url") or "").strip()
+    if configured:
+        return configured.rstrip("/") + "/"
+    scheme = (proto or "http").split(",")[0].strip() or "http"
+    host = (host or "127.0.0.1:8001").strip() or "127.0.0.1:8001"
+    return "%s://%s/" % (scheme, host)
+
+
+def rss_feed(limit=30, base_url=None):
     """RSS 2.0，guid 使用稳定深链，便于研究所/读者订阅。"""
     items = all_items()[: max(1, min(200, int(limit)))]
     title = "AI Frontiers Report · Agent 研究前沿"
-    link = "https://zht.tail004eb5.ts.net/agent-report/"
+    link = (base_url or public_base_url()).rstrip("/") + "/"
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0"><channel>',

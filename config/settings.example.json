@@ -1,28 +1,42 @@
 {
   "server": {
     "host": "127.0.0.1",
-    "port": 8001
+    "port": 8001,
+    "public_url": ""
   },
   "paths": {
     "data_dir": "data",
     "frontend_dir": "frontend"
   },
-  "codebuddy_cli": "/home/zht/.local/bin/codebuddy",
+  "llm": {
+    "provider": "cli",
+    "cli": "codebuddy",
+    "cli_model": "",
+    "cli_fallback_model": "",
+    "api_base": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "model": "gpt-4o-mini",
+    "fallback_model": ""
+  },
+  "arxiv": {
+    "user_agent": "ai-frontiers-report/2.1 (personal arXiv digest)"
+  },
   "funnel": {
-    "cli": "/vol1/@appcenter/tailscale/bin/tailscale",
-    "socket": "/vol1/@appdata/tailscale/tailscaled.sock",
+    "cli": "tailscale",
+    "socket": "",
     "mount_path": "/agent-report"
   },
   "cron": {
     "schedule": "0 8 * * *"
   },
   "export": {
-    "python": "/home/zht/.local/venvs/aifr-export/bin/python",
-    "font": "/home/zht/.local/share/fonts/WenQuanYi.ttf",
+    "python": "python3",
+    "font": "",
     "doc_dir": "doc"
   },
   "notify": {
-    "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/填入你的webhook",
-    "feishu_secret": "填入签名校验密钥（若机器人开启了签名校验）"
+    "feishu_webhook": "",
+    "feishu_secret": "",
+    "serverchan_sendkey": ""
   }
 }

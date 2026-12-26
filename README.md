@@ -1,6 +1,8 @@
 # AI Frontiers Report
 
-每天自动生成并展示 Agent 领域有影响力论文/博客/论坛的**中文深度解析**，面向想系统学习 AI 的读者。前后端分离，静态数据 + 轻量 API，挂在当前 Tailscale Funnel 下访问。
+每天自动生成并展示 Agent 领域有影响力论文/博客/论坛的**中文深度解析**，面向想系统学习 AI 的读者。前后端分离，静态数据 + 轻量 API，本地即可运行，也可自行部署到任意 HTTPS 入口。
+
+> 本项目以 MIT 许可证开源。中文解析与评分均由 AI 自动生成、**未人工核验**，引用具体数字请回原文核对。
 
 ## 这个项目做什么
 
@@ -39,7 +41,7 @@ flowchart LR
   subgraph Serving["服务层"]
     API["backend/server.py<br/>REST API + 静态托管"]
     FRONT["frontend/<br/>今日·全部·排行·统计·专题"]
-    FUNNEL["Tailscale Funnel<br/>公网 HTTPS"]
+    FUNNEL["任意 HTTPS 入口<br/>（可选 Tailscale Funnel）"]
   end
   ARXIV --> FETCH --> GEN --> VERIFY --> DAILY
   OPENALEX --> GEN
@@ -87,52 +89,89 @@ sequenceDiagram
 |---|---|
 | ![专题报告](docs/images/specials.png) | ![移动端](docs/images/mobile.png) |
 
-## 目录结构（与环境无关，纳入 git）
+## 目录结构
 
 ```
-config/topics.json          管理员控制选题方向（改完下次更新生效）
+config/topics.json           管理员控制选题方向（改完下次更新生效）
 config/settings.example.json 环境配置模板（复制为 settings.json 后填本机值）
 backend/                     Python 标准库 HTTP API + 静态文件托管
 frontend/                    纯 HTML/CSS/JS 阅读界面
-scripts/                     自动化：arXiv 抓取 + 解析生成 + 每日入口
+scripts/                     自动化：arXiv 抓取 + 解析生成 + 每日入口 + 导出
 data/                        每日报告 JSON（按日期命名，纳入版本管理）
 doc/<内容主题>/<YYYY-MM>/    三格式导出：MD / HTML / PDF，文件名带论文标题关键词
 deploy/                      部署脚本模板（Funnel / cron / systemd）
+requirements.txt             Python 依赖（requests、fpdf2）
+CONTRIBUTING.md              贡献指南
+.github/workflows/ci.yml     语法检查与离线回归测试
 ```
 
 ## 快速开始
 
 ```bash
-# 1. 环境配置（首次）
-cp config/settings.example.json config/settings.json
-# 按需修改端口、CLI 路径、Funnel 路径
+# 1. 安装依赖
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
-# 2. 本地预览
+# 2. 环境配置（首次）
+cp config/settings.example.json config/settings.json
+# 按需修改端口、LLM 后端、导出字体、通知 webhook
+
+# 3. 本地预览（使用仓库自带的示例数据）
 python3 backend/server.py
 # 打开 http://127.0.0.1:8001/
 
-# 3. 手动生成一天的报告
+# 4. 离线自检
+python3 scripts/regression_test.py
+```
+
+### 配置 LLM 后端
+
+`config/settings.json` 的 `llm.provider` 决定解析与盲评调用哪个模型（默认 `"cli"`）：
+
+| provider | 说明 | 关键配置 |
+|---|---|---|
+| `"openai"` | 任意 OpenAI-compatible `/chat/completions` 服务，仅用标准库调用 | `api_base`、`api_key_env`（默认 `OPENAI_API_KEY`）、`model`、`fallback_model` |
+| `"cli"` | 调用命令行工具的无头模式（兼容旧配置 `codebuddy_cli`） | `cli`、`cli_model`、`cli_fallback_model` |
+
+使用 `"openai"` 时，密钥只从环境变量读取，不写入配置文件或仓库：
+
+```bash
+export OPENAI_API_KEY="your-key"
+python3 scripts/daily_update.py
+```
+
+### 生成与部署（可选）
+
+```bash
+# 手动生成一天的报告
 python3 scripts/daily_update.py
 
-# 4. 部署到 Funnel（路径见 deploy/funnel_setup.sh）
+# 挂载到 Tailscale Funnel（路径见 deploy/funnel_setup.sh）
 bash deploy/funnel_setup.sh
 
-# 5. 安装定时任务（见 deploy/setup_cron.sh）
+# 安装每日定时任务（见 deploy/setup_cron.sh）
 bash deploy/setup_cron.sh
 ```
 
-## 管理员如何控制选题
+公网部署时建议在 `settings.json` 中设置 `server.public_url`（如 `https://your-domain.example/agent-report/`），用于生成 RSS 与通知消息中的正确链接；未设置时服务端会按请求 `Host` 自动推导。 systemd 用户服务示例见 `deploy/ai-frontiers-report.service`，按实际克隆路径调整即可。
 
-编辑 `config/topics.json`：
+## 配置与内容控制
 
-- `sources.arxiv`：是否抓 arXiv（主来源）
-- `arxiv.categories`：arXiv 分类，如 `cs.AI`、`cs.CL`
-- `arxiv.keywords`：关键词，命中越多优先级越高
-- `arxiv.exclude_keywords`：排除词
-- `arxiv.max_papers_per_day`：每天最多解析几篇
-- `focus_areas`：给生成解析的 LLM 的主题提示
+- **选题**：编辑 `config/topics.json`
+  - `sources.arxiv`：是否抓 arXiv（主来源）
+  - `arxiv.categories`：arXiv 分类，如 `cs.AI`、`cs.CL`
+  - `arxiv.keywords`：关键词，命中越多优先级越高
+  - `arxiv.exclude_keywords`：排除词
+  - `arxiv.max_papers_per_day`：每天最多解析几篇
+  - `focus_areas`：给生成解析的 LLM 的主题提示
+  - `tag_vocabulary`：受控词表，规范名与别名
+  - `scoring_rubric`：6 维 1/3/5 锚点与方法论说明
 
-修改后下一次定时任务自动生效，无需改代码。
+  修改后下一次定时任务自动生效，无需改代码。
+
+- **通知**：在 `settings.json` 的 `notify` 中填飞书群机器人 `feishu_webhook` / `feishu_secret`，或 Server酱 `serverchan_sendkey`；未配置则跳过推送。
+
+- **导出字体**：`export.font` 留空时自动探测常见中文字体；找不到中文字体时 PDF 会退回 Helvetica，中文无法正常显示，建议显式配置本机 TTF 路径。
 
 ## 内容标准
 
@@ -150,9 +189,22 @@ bash deploy/setup_cron.sh
 - **API**：`/api/catalog`、`/api/paper/<id>`、`/api/bibtex/<id>`、`/api/search?q=`、`/api/stats`、`/api/feed.xml`（RSS）、`/api/docs`（完整列表）。
 - **深链**：`#/paper/<id>`、`#/date/YYYY-MM-DD`、`#/today`、`#/all`、`#/stats`、`#/specials`。
 
+## 数据来源与免责声明
+
+- **元数据**（标题、作者、arXiv 编号、链接）来自 arXiv API；**全文节选**来自 arXiv HTML 页面；引用代理使用 OpenAlex。
+- `data/` 与 `doc/` 中的中文解析、6 维评分与专题内容均由 AI 自动生成，**未经人工逐条核验**，也尚无人工 gold set 校准评分者间一致性；仅作学习索引，不构成学术引用或投资/决策依据。
+- `doc/` 存放的是本项目的中文解析报告（MD / HTML / PDF），**不包含 arXiv 论文原文**；论文版权归各自作者/出版方所有，请通过原文链接查阅。
+- 仓库内随附的 `data/` 与 `doc/` 是示例历史数据，会随每日任务持续增长。自行 fork 长期运行时，建议将每日生成的数据放在独立分支、Git LFS 或对象存储中，避免主仓库体积无限膨胀。
+
 ## 数据流
 
 1. `scripts/arxiv_fetch.py` 调 arXiv API 抓近一年候选，按历史规范编号排除已收录论文，并抓 arXiv HTML 全文供解析与核对
 2. `scripts/report_generator.py` 基于全文生成解析与 `claim_anchors`，独立盲评 pass 产出 6 维评分与 `score_reasons`；`scripts/verify_claims.py` 核对数字与锚点
 3. `scripts/daily_update.py` 汇总写入 `data/YYYY-MM-DD.json` 并更新 `data/index.json`，兼顾跨日多样性与 track 均衡
 4. 后端读 `data/` 做规范去重、标签归一化与溯源标注后提供 API，前端 fetch 渲染
+
+## 贡献与许可证
+
+欢迎提交 Issue 和 PR，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。CI 会自动执行语法检查与离线回归测试。
+
+本项目采用 [MIT 许可证](LICENSE)。

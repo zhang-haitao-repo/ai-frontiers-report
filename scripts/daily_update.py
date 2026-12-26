@@ -77,7 +77,7 @@ def main():
     )
     print("报告已写入:", out_path)
     export_cfg = storage.load_settings().get("export", {})
-    venv_python = export_cfg.get("python", "/home/zht/.local/venvs/aifr-export/bin/python")
+    venv_python = export_cfg.get("python") or sys.executable
     export_script = ROOT / "scripts" / "export_report.py"
     try:
         import subprocess

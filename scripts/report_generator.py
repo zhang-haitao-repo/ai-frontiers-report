@@ -1,8 +1,15 @@
-"""调用 codebuddy 无头模式，把论文转成结构化中文深度解析 + 6 维评分（含全文证据锚点）。"""
+"""调用可配置的 LLM 后端，把论文转成结构化中文深度解析 + 6 维评分（含全文证据锚点）。
+
+支持 config/settings.json 的 llm.provider：
+- "cli"：调用 codebuddy 无头模式（默认，兼容旧配置 codebuddy_cli）
+- "openai"：调用任意 OpenAI-compatible /chat/completions 接口，密钥取自环境变量
+"""
 import json
+import os
 import re
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -14,8 +21,9 @@ import storage
 
 DIMENSIONS = ("importance", "practicality", "readability", "reproducibility", "impact", "timeliness")
 
-MODEL = "hy4flash-free"
-FALLBACK_MODEL = "hy4flash"
+DEFAULT_CLI_MODEL = "hy4flash-free"
+DEFAULT_CLI_FALLBACK = "hy4flash"
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 
 PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一份**深度**中文解析，并给出 6 维评分。
 
@@ -85,12 +93,22 @@ PROMPT = """你是资深 AI 研究解析作者。请为下面这篇论文写一�
 
 
 def _extract_text(stdout):
-    data = json.loads(stdout)
+    """兼容 CLI 的 JSON 消息流与 OpenAI-compatible 接口返回的纯文本。"""
+    if not isinstance(stdout, str):
+        return ""
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return stdout.strip()
+    if isinstance(data, str):
+        return data.strip()
+    if not isinstance(data, list):
+        return stdout.strip()
     chunks = []
     for msg in data:
-        if msg.get("role") == "assistant":
+        if isinstance(msg, dict) and msg.get("role") == "assistant":
             for content in msg.get("content", []):
-                if content.get("type") in ("output_text", "text"):
+                if isinstance(content, dict) and content.get("type") in ("output_text", "text"):
                     chunks.append(content.get("text", ""))
     return "".join(chunks).strip()
 
@@ -135,6 +153,15 @@ def _normalize_tags(raw, vocab):
     return [fallback]
 
 
+def _llm_config():
+    cfg = storage.load_settings()
+    llm = dict(cfg.get("llm") or {})
+    llm.setdefault("provider", "cli")
+    # 兼容旧版顶层 codebuddy_cli 配置
+    llm.setdefault("cli", cfg.get("codebuddy_cli") or "codebuddy")
+    return llm
+
+
 def _call_cli(cli, prompt, model=None, fallback=None):
     args = [cli, "-p", "--output-format", "json"]
     if model:
@@ -143,6 +170,29 @@ def _call_cli(cli, prompt, model=None, fallback=None):
         args += ["--fallback-model", fallback]
     args.append(prompt)
     return subprocess.run(args, capture_output=True, text=True, timeout=420)
+
+
+def _call_openai(llm, prompt, model):
+    """调用 OpenAI-compatible /chat/completions（仅用标准库，密钥不落盘）。"""
+    api_base = (llm.get("api_base") or "https://api.openai.com/v1").rstrip("/")
+    env_name = llm.get("api_key_env") or "OPENAI_API_KEY"
+    api_key = os.environ.get(env_name, "").strip()
+    if not api_key:
+        raise RuntimeError("未设置环境变量 %s" % env_name)
+    payload = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.3,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        api_base + "/chat/completions",
+        data=payload,
+        method="POST",
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + api_key},
+    )
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        data = json.loads(resp.read().decode("utf-8", "replace"))
+    return data["choices"][0]["message"]["content"]
 
 
 def _parse_output(stdout):
@@ -175,6 +225,36 @@ def _parse_output(stdout):
     return max(candidates, key=report_score)
 
 
+def _generate_json(prompt):
+    """按配置的 provider 调用模型，失败或输出异常时用 fallback 重试一次。"""
+    llm = _llm_config()
+    provider = str(llm.get("provider") or "cli").lower()
+    if provider == "cli":
+        cli = llm.get("cli") or "codebuddy"
+        primary = llm.get("cli_model") or DEFAULT_CLI_MODEL
+        fallback = llm.get("cli_fallback_model") or DEFAULT_CLI_FALLBACK
+        proc = _call_cli(cli, prompt, primary, fallback)
+        try:
+            if proc.returncode != 0:
+                raise RuntimeError("codebuddy failed: " + proc.stderr[:300])
+            return _parse_output(proc.stdout)
+        except Exception:
+            proc = _call_cli(cli, prompt, fallback)
+            if proc.returncode != 0:
+                raise RuntimeError("codebuddy fallback failed: " + proc.stderr[:300])
+            return _parse_output(proc.stdout)
+    if provider == "openai":
+        primary = llm.get("model") or DEFAULT_OPENAI_MODEL
+        fallback = llm.get("fallback_model") or ""
+        try:
+            return _parse_output(_call_openai(llm, prompt, primary))
+        except Exception:
+            if not fallback:
+                raise
+            return _parse_output(_call_openai(llm, prompt, fallback))
+    raise ValueError("不支持的 llm.provider: %s（可选 cli / openai）" % provider)
+
+
 def fetch_fulltext(paper, max_chars=12000):
     """抓取 arXiv HTML 全文并清洗成纯文本；失败时返回空串，退回摘要写作。"""
     arxiv_id = storage.canonical_id(paper.get("id", "")) or paper.get("id", "")
@@ -199,7 +279,6 @@ def fetch_fulltext(paper, max_chars=12000):
 
 
 def generate(paper, topics=None):
-    cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
     topics = topics or {}
     vocab = topics.get("tag_vocabulary") or topics.get("focus_areas") or ["Agent"]
     vocab_labels = [
@@ -215,17 +294,7 @@ def generate(paper, topics=None):
         url=paper.get("url", ""),
         tag_vocabulary="、".join(vocab_labels),
     )
-    # 主模型 + CLI 层过载自动切替补；若调用失败或输出异常，再用替补模型重试一次
-    proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
-    try:
-        if proc.returncode != 0:
-            raise RuntimeError("codebuddy failed: " + proc.stderr[:300])
-        parsed = _parse_output(proc.stdout)
-    except Exception:
-        proc = _call_cli(cli, prompt, FALLBACK_MODEL)
-        if proc.returncode != 0:
-            raise RuntimeError("codebuddy fallback failed: " + proc.stderr[:300])
-        parsed = _parse_output(proc.stdout)
+    parsed = _generate_json(prompt)
     scores = normalize_scores(parsed.get("scores"))
     # 空 JSON 或半成品输出不能再被当成有效解析写入，否则前端只剩评分
     missing = [k for k in ("oneline", "background", "method") if not str(parsed.get(k) or "").strip()]
@@ -291,7 +360,6 @@ BLIND_PROMPT = """你是独立的论文评审员。请只依据下方元数据�
 
 def generate_blind_scores(paper, topics=None):
     """独立盲评 pass：不把自写解析喂给评分者，返回 (scores, reasons)。"""
-    cli = storage.load_settings().get("codebuddy_cli", "/home/zht/.local/bin/codebuddy")
     fulltext, _ = fetch_fulltext(paper)
     prompt = BLIND_PROMPT.format(
         title=paper["title"],
@@ -300,10 +368,7 @@ def generate_blind_scores(paper, topics=None):
         fulltext=fulltext,
         journal_ref=paper.get("journal_ref") or "无",
     )
-    proc = _call_cli(cli, prompt, MODEL, FALLBACK_MODEL)
-    if proc.returncode != 0:
-        raise RuntimeError("blind scoring failed: " + proc.stderr[:200])
-    parsed = _parse_output(proc.stdout)
+    parsed = _generate_json(prompt)
     scores = normalize_scores(parsed.get("scores"))
     if scores is None:
         raise ValueError("blind scoring 缺少有效 6 维评分")

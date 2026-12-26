@@ -22,6 +22,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+import storage
 
 
 def settings():
@@ -35,13 +37,13 @@ def today():
     return datetime.now(tz=timedelta(hours=8)).strftime("%Y-%m-%d")
 
 
-def build_content(date, data):
+def build_content(date, data, base_url=None):
     items = data.get("items", [])
     title = "每日论文报告 · %s" % date
     lines = ["今日精选 %d 篇：" % len(items)]
     for i, item in enumerate(items, 1):
         lines.append("%d. %s（%s）" % (i, item.get("title", ""), item.get("track", "")))
-    lines.append("查看：https://zht.tail004eb5.ts.net/agent-report")
+    lines.append("查看：" + (base_url or storage.public_base_url()))
     return title, "\n".join(lines)
 
 
@@ -53,8 +55,8 @@ def post_json(url, payload):
         return resp.read().decode("utf-8", "replace")
 
 
-def send_feishu(webhook, secret, date, data):
-    title, text = build_content(date, data)
+def send_feishu(webhook, secret, date, data, base_url=None):
+    title, text = build_content(date, data, base_url)
     # post 富文本：标题 + 逐行正文；飞书 msg_type=post
     content = [[{"tag": "text", "text": line}] for line in text.split("\n")]
     payload = {
@@ -81,8 +83,8 @@ def send_feishu(webhook, secret, date, data):
         return False, "飞书返回异常：%s" % result[:200]
 
 
-def send_serverchan(key, date, data):
-    title, text = build_content(date, data)
+def send_serverchan(key, date, data, base_url=None):
+    title, text = build_content(date, data, base_url)
     url = "https://sctapi.ftqq.com/%s.send" % key
     payload = urllib.parse.urlencode({"title": title, "desp": text}).encode("utf-8")
     req = urllib.request.Request(url, data=payload, method="POST")
@@ -110,14 +112,15 @@ def main():
         return 0
     data = json.loads(path.read_text(encoding="utf-8"))
 
+    base_url = storage.public_base_url()
     ok = True
     if feishu:
-        success, msg = send_feishu(feishu, feishu_secret, date, data)
+        success, msg = send_feishu(feishu, feishu_secret, date, data, base_url)
         print(msg)
         ok = ok and success
     if sct:
         try:
-            success, msg = send_serverchan(sct, date, data)
+            success, msg = send_serverchan(sct, date, data, base_url)
             print(msg)
             ok = ok and success
         except Exception as exc:

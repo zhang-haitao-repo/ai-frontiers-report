@@ -157,6 +157,24 @@ def _esc(s):
     return str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+CJK_FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
+)
+
+
+def _find_cjk_font(configured=None):
+    """优先使用配置字体，否则自动探测常见中文字体；找不到时 PDF 退回 Helvetica。"""
+    candidates = ([configured] if configured else []) + list(CJK_FONT_CANDIDATES)
+    for path in candidates:
+        if path and Path(path).is_file():
+            return path
+    return ""
+
+
 def build_pdf(report, font_path, out_path):
     from fpdf import FPDF
     pdf = FPDF()
@@ -250,7 +268,7 @@ def main():
     cfg = storage.load_settings().get("export", {})
     doc_root = ROOT / cfg.get("doc_dir", "doc")
     month = args.date[:7]
-    font_path = cfg.get("font", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf")
+    font_path = _find_cjk_font(cfg.get("font"))
     exported = 0
     for item in report.get("items", []):
         # 规范去重：同一论文只导出最新一份解析，重跑覆盖而非按日堆积重复文件
