@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-28</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-28 研究报告</h1><p class="summary">用可核验的「编辑合同」消除AI言行不一</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Do What You Say: Towards Verifiable Reasoning for Scientific Editing</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>5</td><td>2</td><td>5</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">用可核验的「编辑合同」消除AI言行不一</p>
+  <h3>背景与来龙去脉</h3><p>大模型解题时越来越多地先写一段计划或理由，再给出最终答案：既帮模型理清思路，也便于人检查。但「写在纸上的动作」与「最后交出的结果」可能不是一回事，论文把这种落差称为 say–do gap（言行落差）。在写文章、写代码里，判断两者是否一致得再请模型读一遍文本，主观又容易被漂亮措辞糊弄。科学编辑却是理想的试验场：分子、RNA 序列、反应式都有严格结构，改没改、改了哪一处、保留了什么，都能用领域工具算出来。第 1 节图 1 给了直观例子——面对同一编辑要求，RePO 的推理说要「加上某个基团」，最终分子却少了一个氟原子；只训练最终答案的模型则原样返回输入，连动作声明都没有。此前两条路线各有短板：成果导向方法（Li 等 2026a、Dey 等 2025）没有可审计的中间声明；自由文本推理（RePO，Li 等 2026b）虽会描述打算怎么改，却必须先被解读成动作才能与产物比较，且不保证兑现。随着过程监督和审计受重视，缺的不是更会写的理由，而是天生可被工具直接验对的动作表示。</p><h3>核心思路</h3><p>TRACE 的关键洞察是：别让模型用散文承诺要做什么，而是让它在回答前先填一张机器可读、可按步骤重放的「编辑合同」。合同由任务工具比对输入与参考答案自动生成，分三栏：Goal（用户要什么）、Local Edit（针对这个具体输入到底改了哪一处）、Safeguard（哪些部分必须原样保留）。因为三栏都来自可计算事实，核验时不再需要解读文字：把合同记录的改动重放到输入上，与模型真正交出的分子对照即可。同一份合同既是生成前的约束，也是审计证据、过程监督信号与候选筛选器。</p><h3>方法详解</h3><p>第一步，用工具把参考答案翻译成合同（构造阶段）。给定输入分子 s、编辑要求 c 和仅用于造数据的参考产物 s*，系统比较两者，把可计算差异写成三栏。类比装修：Goal 是「厨房要更亮」，Local Edit 是「拆掉这面非承重墙、把灯挪到岛台上方」，Safeguard 是「承重墙与水电管线不许动」。关键是 Local Edit 必须绑定当前输入的具体位置，而非泛泛说「优化性质」——换个分子，这栏就得重写。这里的「可计算」指原子增删、官能团替换、骨架保留等能由领域工具判定的事实。
+第二步，先监督微调（SFT），再用结果奖励做强化学习（RL）。模型学会先交合同、再交编辑对象；SFT 负责教会格式，RL 的奖励只看最终产物好不好，不额外奖励「合同写得漂亮」，以免诱发只说不做、纸上谈兵。
+第三步，用同一套工具核验并复用。评测时把合同与实际输入—输出变化对照，无需参考答案即可判言行是否一致；这份核验器还能在训练中提供过程反馈，在测试时给 N 个候选打分并挑出最一致的一个（Best-of-N），兼当验收员与质检关卡。
+关键设计点：合同是类型化、可重放的——它不是给人看的解释，而是程序能执行的记录，因此同时具备脚手架与证据两种身份；也正因可重放，审计无需再训练一个裁判模型去读自然语言。</p><h3>实验设置</h3><p>实验覆盖三个分子编辑基准 TOMG、MUMO 与 TDC-PairMolGen（附录 B.2–B.4），并延伸到 RNA 密码子优化和反应修复 Rhea（附录 C.2）。基线是严格对齐的「只出答案」训练（如 Qwen3-1.7B 上的 SFT-SMILES+GRPO）与自由文本推理 RePO；附录 C.4 还做了直接提示合同、闭源模型叙事、不用领域工具构造合同等表面控制。核心指标为平均成功—相似度得分，并用 C/K/D 衡量忠实度（附录 C.3 定义，具体公式与数值在节选中原文未披露）。训练为 SFT + 结果奖励 RL，同时检验不同规模、骨干与 RL 优化器的稳健性；摘要称已公开代码、数据集与模型检查点。</p><h3>关键结论</h3><ul><li>TOMG 上用 Qwen3-1.7B，TRACE 的平均成功—相似度得分达到 0.5762，比严格对齐的只出答案基线 0.5165 高出 11.6%，也远超自由文本推理的 RePO（0.3184）。这说明可核验的结构化声明不只是让推理过程更好看，而是实打实转化成了最终编辑质量。</li><li>审计能力是原生的：TOMG 六个子任务中，TRACE 每个输出都给出完整合同，而 RePO 没有原生合同；即便采用宽松的事后解析，也只有 13.9% 的输出能抽取出正确的粗略编辑声明。换言之，自由文本里「说对」本身就很稀缺，更谈不上逐项核对。</li><li>增益不挑环境：论文报告三个分子编辑基准上 TRACE 均优于对齐基线，且跨模型规模、骨干网络与 RL 优化器保持一致；迁移到 RNA 密码子优化和反应修复（Rhea）同样有效，说明「先立合同再执行」并非只适配分子这一种对象。</li><li>受控干预显示，输入特定的 Local Edit 承载了大部分与动作相关的信号，但完整合同仍表现最好；强制前缀实验与解码器读数表明推理时确实会读取 Local Edit，注意力提供描述性佐证。「改哪儿」最关键，「目标与保障」负责把改动约束在正确范围内。</li><li>核验器还能充当过程监督以提升言行一致性；免参考答案的 Best-of-N 筛选在接近 oracle 结果表现的同时显著提高推理—答案一致性。附录 C.3.7 还记录了「结果成功但声明有可审计错误」的案例，说明结果对与说法对是两件不能互相替代的事。</li></ul><h3>局限与争议</h3><p>边界清晰。第一，合同依赖「任务可计算的事实」：构造需要参考答案 s* 与领域工具做差分，缺乏可靠改动检测或无法定义「保留项」的开放任务难以照搬；附录 C.4.3 虽讨论无工具构造，节选中原文未披露其结果。第二，每个新任务需单独实例化合同类型与核验规则（附录 B.2–B.5 分别对应 TOMG、MUMO、TDC-PairMolGen、密码子与 Rhea），迁移成本不低。第三，与 RePO 的比较在可核验性上并不对等：后者无原生合同，13.9% 来自宽松事后解析，故结论应读作「结构化让审计可能」，而非单纯性能胜出。第四，核验只保证声明与改动相符，不等于科学上安全或最优；「结果成功但声明出错」恰是反例。第五，节选未披露数据规模、奖励细节、C/K/D 精确定义与 Best-of-N 开销，复现需查全文与代码。</p><h3>与已有工作的关系</h3><p>TRACE 位于三条脉络的交汇处：成果导向的分子编辑方法（Li 等 2026a、Dey 等 2025）只优化最终对象，它补上中间动作声明；RePO（Li 等 2026b）等自由文本推理引入「先想再改」，却未解决声明脱节，TRACE 用类型化合同把「解释」升级为可重放的承诺；过程奖励与思维链忠实度研究（Lightman 等 2023、Turpin 等 2023、Gunjal 等 2026）长期缺少客观判据，TRACE 以工具核验替代文本裁判，并接到过程监督与测试时筛选上。它解决的正是前人「想监督却无法客观核对」的卡点。</p><h3>一句话解读</h3><p>对普通读者，这篇论文讲了个朴素道理：让 AI「把话说清楚」还不够，得让它把话说成可核对的形式。像请人管账，「我帮你理了理」不如一张列明每笔进出、能拿流水逐条对账的清单。评价 AI 通常只看答案对不对，但改分子、改序列这类有真实后果的任务里，「我打算怎么改」同样必须能验收。真正可信的推理，不是听起来头头是道，而是说的每句话都能在产物里找到对应改动。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：1）让 AI 动手前先列「三栏清单」——目标是什么、具体改哪一处、哪些必须不动；即便不用专业工具，也便于事后逐条对照。2）别只看最终答案，把清单与结果并排读，重点查「声称加了什么，实际是不是少了别的」，论文里 RePO 掉氟就是这类隐患。3）高风险用途（药物分子、序列、实验方案）把关键声明交给领域软件或确定性脚本复核，别因另一个模型「读起来合理」就放行。4）结果不理想时，让模型按同一清单生成多个候选再逐项核验，优先选言行一致的，而非最流畅的解释。</p><h3>给开发者的建议</h3><p>给开发者的建议：1）把推理产物设计为类型化、可重放的中间对象，字段由确定性工具对输入—参考产物做差分得到，别让自由文本充当动作声明；主判据应是重放与结构比对，而非 LLM 裁判。2）SFT 学格式、结果奖励 RL 学质量，避免把过程分直接写进主奖励诱发「写漂亮单子」，核验器可作可选过程信号。3）测试时用免参考答案核验器做 Best-of-N，并按附录 C.3 的 C/K/D 单独汇报忠实度，别与成功率混同。4）迁移前先确认能计算实际改动且能定义保留项，并公开构造审计、种子与成本；这些数值节选未披露，落地前需对照全文与官方代码。</p>
+  <p><a href="https://arxiv.org/abs/2612.40379v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-28</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-28 研究报告</h1><p class="summary">按分数容差逐题停跑，用回放校准省下智能体评测开销</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Titrate: Evaluating LLM agents with fewer executions</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>5</td><td>4</td><td>2</td><td>5</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">按分数容差逐题停跑，用回放校准省下智能体评测开销</p>
+  <h3>背景与来龙去脉</h3><p>评测大语言模型智能体又贵又慢：它不像选择题只吐一个词，往往要在真实环境里反复操作，才换来一个『成功/失败』。论文引用 OpenHands 团队数据，SWE-bench Verified 跑完一轮要 760–935 美元、超过一天串行机时；自动调校外壳或让智能体自我改进时，每个候选都得全量跑，被淘汰的也一样花钱，『少跑几个任务』于是成了刚需。前人给两条路：固定抽代表性子集（tinyBenchmarks、metabench），或像自适应考试那样逐题选题（Atlas、Fluid）。但两者都答错了问题——它们关心『能力估得准不准』，使用者关心的却是『公布的分数会差几个百分点』。在 SWE-bench Verified 上错 20 个成功仍可能只差 4 个百分点，CORE-bench Hard 错 2 个就已超差；固定跑五分之一任务，SWE-bench Lite 有 95% 达标，τ-bench airline 仅 41%。高频迭代下，这个停跑问题变得迫切。</p><h3>核心思路</h3><p>核心洞察是把『准确性』交还使用者定义：先选一个以百分点计的容差（如 ±4 分），再让任务数随之浮动。Titrate 沿用自适应考试逐题选题，却把『何时停』从理论上的能力标准误，改为拿历史智能体做回放：对每一个已跑完全量、知道真实分数的旧智能体，按同样顺序重演选题，记下每步停下来的实际误差，再用它校准停止线。『滴定』之意即一滴一滴加，到刚好够用就停，而非凭经验一刀切。</p><h3>方法详解</h3><p>第一步，给任务画『难度+区分度』画像。用心理测量学的 2PL 模型：难度 b_j、区分度 a_j，能力 θ 的智能体答对概率为 sigmoid(a_j(θ−b_j))，类似先摸清每道题多难、多能拉开差距。但历史数据只有 22–174 个智能体（Atlas 用了 3,467–4,680 个 LLM），样本少时某题极易靠运气显得区分度很高，自适应又会偏爱它，故对参数加正则化压住偶然。
+第二步，逐题选题并估分：每步挑当前信息量 I_j(θ)=a_j²p(1−p) 最大的未用任务，答完即更新；目标不是把 θ 估准，而是把整份基准分数估进容差，附录 A 专讲百分点如何换算到能力尺度。
+第三步，回放校准并给备选：在同一选题顺序上重演历史智能体，取满足目标覆盖率（如 95%）的最小步数停跑；历史太稀少或不可代表时，可改用只靠被测者自身结果的随机化程序，另有保形版本给出正式风险界。多尝试基准（如每任务五次）先全员一轮，再按『再跑哪题最能降低分数不确定性』为每个智能体分配复跑，因为智能体可能首次做对、二次做错。</p><h3>实验设置</h3><p>在 6 个基准上对比 6 个基线。节选明确出现的基准有 SWE-bench Verified、SWE-bench Lite、CORE-bench Hard、Terminal-Bench 2.0、τ-bench airline 与 Toolathlon；点名的自适应基线为 Atlas、Fluid（tinyBenchmarks、metabench 在相关工作作为固定子集方法讨论，全部清单原文节选未披露）。采用按智能体划分的训练/测试协议（附录 B.1.2），基线用作者发布代码（B.2）；指标含等预算平均绝对误差、4 分容差下覆盖率、运行次数与美元成本（附录 C、D.4）。</p><h3>关键结论</h3><ul><li>容差须按基准定标：SWE-bench Verified 偏差 20 个成功仍在 4 分内，CORE-bench Hard 偏差 2 个已超差；固定跑五分之一任务，SWE-bench Lite 有 95% 达标，τ-bench airline 仅 41%。</li><li>等预算下相对自适应基线 Fluid、Atlas 的最大平均绝对误差降幅达 30%，说明按分数点回放校准比按能力标准误停跑更省任务，且不牺牲目标精度。</li><li>容差 4 个百分点、目标覆盖 95% 时，随机划分上实测 91%–97%；最强自适应基线 Atlas 最低仅 73%，旧停止线在部分基准上频繁超差，稳定性差距明显。</li><li>多尝试基准先全员一轮再按需复跑：Terminal-Bench 2.0 规定 445 次运行、89 次即可覆盖全部任务；按需分配复跑比平均重复省约 20% 运行，误差基本相当。</li><li>历史智能体仅 22–174 个，远少于 Atlas 的 3,467–4,680 个；靠参数正则化与回放校准仍可用，并提供不依赖历史记录的随机化版本及带正式风险界的保形版本。</li></ul><h3>局限与争议</h3><p>论文自承全量已知的历史智能体很少，故加正则化并另给随机化版本；保形版本的风险界只保证与历史同分布的新智能体，附录 D.5 专做分布偏移、缺历史与新任务实验，可见边界并不轻松。补充两点：其一，即便覆盖率达 91%–97%，在 95% 目标下仍有约 3%–9% 的评测超出 ±4 分，用于两个接近候选的终选时，残余风险可能颠倒结论；其二，论文把基准全量分数当成既定真值，不讨论分数本身的噪声或偏置，且多尝试场景须先完成一轮全任务覆盖，节省有上限。附录虽称给出复现协议与基线作者代码，节选未披露仓库、种子及完整清单，可复现性待核验。</p><h3>与已有工作的关系</h3><p>站在两条脉络的交汇处。一是心理测量学的计算机自适应考试（Lord 的 2PL、Wainer 等的最大信息量选题）：借用了难度、区分度与信息量机制，却把停止准则从『能力标准误够小』改造成『指定基准的分数误差够小』，因为前者无法直接回答差几个百分点（附录 A）。二是高效 LLM 评测：tinyBenchmarks、metabench 做固定子集，Atlas、Fluid 走自适应，但 Atlas 依赖数千历史 LLM 且标准误与分数点脱节，固定比例跨基准失效。作者还称，按智能体分配重复尝试此前未见，并借保形预测（Angelopoulos 等）补上正式风险界。</p><h3>一句话解读</h3><p>对普通读者，这篇论文讲了个朴素道理：评测 AI 不必每次把考题做完，但『做多少』不能拍脑袋，要看拿分数做什么。粗筛一批改动，±4 个百分点够用，早停省下大量时间与算力；两个方案只差两三分、要决定留谁，就得收紧容差甚至跑全量。Titrate 把『够用』变成可操作的停跑规则，而不是给所有基准套同一百分比。单轮 SWE-bench Verified 就要数百美元、超一天机时，这种『滴到刚好』直接决定团队能做多少轮迭代。</p><h3>给普通用户的建议</h3><p>清单：一、先定用途与容差——粗筛可设 ±4 分，终选或发布前收紧；二、别照搬固定题数或比例，先算清该基准『一个成功等于几个百分点』，小基准几个任务就可能超差；三、两候选差距小于容差时不下结论，补跑或转全量；四、向评测方索要目标容差下的实测覆盖率，而非单个点分数；五、多轮尝试基准要确认是否按任务分配复跑；六、把省下的预算投入更多轮真实迭代。</p><h3>给开发者的建议</h3><p>技术清单：一、用历史全量记录拟合带正则化的 2PL 参数，小样本时须靠内部验证选惩罚强度（附录 D.6）以防区分度虚高；二、按 I_j(θ)=a_j²p(1−p) 最大信息量逐题选，但停止判据放在分数点尺度校准，不直接用 θ 的标准误；三、按智能体划分训练/测试后回放同一选题顺序，取满足目标覆盖率的最小步数；四、多尝试基准先全员一轮，再按期望降低的分数方差逐智能体分配复跑，建模尝试间波动；五、缺历史或分布偏移时切随机化或保形版本；六、同时报告 MAE、覆盖率、运行次数与美元成本。</p>
+  <p><a href="https://arxiv.org/abs/2612.40453v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
