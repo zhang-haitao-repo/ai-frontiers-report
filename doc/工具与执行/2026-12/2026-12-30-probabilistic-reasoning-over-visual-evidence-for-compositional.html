@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-30</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-30 研究报告</h1><p class="summary">让视觉问答保留每步判断的把握，再按概率推理作答</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Probabilistic Reasoning Over Visual Evidence for Compositional VQA</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>3</td><td>4</td><td>3</td><td>4</td><td>5</td><td><b>23/30</b></td></tr></table>
+  <p class="oneline">让视觉问答保留每步判断的把握，再按概率推理作答</p>
+  <h3>背景与来龙去脉</h3><p>看图回答问题要把「看见什么」和「怎么推理」分开：问「左边穿红衣服的人拿的是伞吗」，得先找到人、判断颜色、辨认手中物体，再串起线索。端到端视觉语言模型把感知与推理压在同一次计算里，错在哪步无从分辨，也难保证逻辑正确。近年免训练路线改用大模型编写调用视觉工具的程序，无需专门训练、工具升级即受益。但它卡在两难：VisProg、ViperGPT、RVP、HYDRA 等执行程序时每次感知都硬判「是/否」，把「大概七成是红衣服」丢弃；Li 等、Cai 等、Kamali 与 Kordjamshidi 等保留不确定性，却因没有硬判定驱动下一步，只能事先写死取证流程，遇到意外证据补不上。遮挡、模糊、反光频发的真实场景里，这种取舍正是瓶颈。</p><h3>核心思路</h3><p>PROVE 的关键洞察是：不确定性不必在取证时抹掉，也不必以牺牲自适应为代价来保留。它把每次感知的「把握几成」写成带校准概率的逻辑事实，交给概率逻辑引擎最后统一结算；「下一步查什么」由协调器大模型依据问题和已查线索逐步决定。类比医生看病：不急着给每项检查下结论，先记下可信度，必要时补查一项，最后综合算出各诊断的可能性。</p><h3>方法详解</h3><p>第一步，边查边记，不急着下结论。协调器只以问题和行动历史为指引，按需调用三类工具：检测器列出候选物体与位置，验证器核查属性或关系，观察者只把场景整体上下文反馈给协调器、不进入概率计算。例如问「有几个没被桌子挡住的杯子」，可先检出所有杯子，再对被遮挡者单独验证，不必写死流程。
+第二步，把证据写成带把握度的概率事实，组成贝叶斯网络。实体、属性、关系事实各带校准概率，按实体层、属性与关系层、逻辑层组织：先有「这里有个杯子」的概率，再有「它是红色」的条件概率，最后是查询逻辑层。校准是把模型自报分数调得更接近真实正确率，抑制过度自信。
+第三步，把问题翻译成逻辑规则并精确推理。规则生成模型写出 ProbLog 规则，引擎对每个候选假设算出成立概率，返回最高者及其数值。关键设计是：不确定性留到推理时才结算，推理交给符号引擎而非大模型自由发挥。</p><h3>实验设置</h3><p>评测覆盖五个基准：CLEVR、CLEVR-Humans、COVR、GQA、NLVR2，兼有合成场景、真实图片与多图判断。对比六种免训练组合式方法，附录 E 列出 VisProg、ViperGPT、RVP、HYDRA、Vieira、NePTune；所有方法共用同一检测器、视觉语言模型与大模型（匹配组件），以准确率为主要指标。另设 DePROVE 确定性消融：把校准后的感知四舍五入成真或假、改用布尔逻辑，单独衡量保留不确定性的贡献；并按感知离阈值远近分组，检验概率的校准度与独立性。</p><h3>关键结论</h3><ul><li>匹配组件下 PROVE 在五个基准全部第一：相对各基准最强基线，CLEVR 高 21.2 分（对 NePTune），CLEVR-Humans 9.6 分、COVR 8.6 分、NLVR2 5.6 分（均对 RVP），GQA 7.0 分（对 ViperGPT）。</li><li>与把感知硬判成真假的 DePROVE 相比，保留不确定性在 GQA 与 COVR 各加 6.8 分，CLEVR-Humans 加 2.8 分、CLEVR 加 2.6 分；NLVR2 的结果节选原文未披露。</li><li>收益集中在拿不准的题目：最不确定的感知离判定阈值不超过 0.1 时，PROVE 比 DePROVE 高 8.3 分；所有感知都离阈值至少 0.3 时，差距仅 1.8 分。</li><li>相对自身所依托的非思考模式视觉语言模型，PROVE 最高领先 34.6 分，出现在 CLEVR-Humans 上对比 BLIP-2，说明外围取证与概率推理能明显放大基础模型能力。</li><li>框架还能继承底层大模型升级的红利：仅启用思考模式就额外带来最高 26.0 分提升，提示规划与规则生成质量仍是关键瓶颈；该增益的具体基准节选原文未披露。</li></ul><h3>局限与争议</h3><p>边界有四类。一，独立性假设是贝叶斯网络的地基，3.1 节列「Assumptions」、4.4 节检「Independence」：同一物体的属性或相邻目标误差未必独立，违背时置信度可能虚高；校准依赖合成与自然图像两套校准集及拟合映射（附录 F），换分布需重校。二，精确推理随证据规模变贵，多轮调用叠加延迟与费用，附录 J 分析计算成本，但数值节选原文未披露。三，ProbLog 只管算，问题仍需模型转成符号规则，附录 B 列出存在、否定、全称、计数、多图等模板，超模板或规则写错则推理再严谨也无用。四，各基准绝对准确率与误差分布节选原文未披露，领先幅度需结合完整表格与附录 H 审慎看待。</p><h3>与已有工作的关系</h3><p>它站在三条线索的交汇处。其一是视觉编程：VisProg、ViperGPT 让大模型写程序编排视觉模型，RVP 递归拆解，HYDRA 训练协调器逐步选工具；PROVE 继承「免训练＋显式中间结构」，把硬判定换成概率事实。其二是保留不确定性的神经符号路线，如 Li 等、Cai 等、Kamali 与 Kordjamshidi，及 ExoViP、TFAR、EVPG：它们多把置信度用于固定流程或挑候选，PROVE 则送入 ProbLog 精确推理并保持取证自适应。其三是概率逻辑编程，借它把感知不确定性与逻辑严谨性合一。</p><h3>一句话解读</h3><p>对普通读者，这篇论文讲的是朴素却常被忽视的道理：让机器看东西时，「我大概觉得是」和「我确定是」不该当成同一句话。照片常有阴影遮挡，硬要每步非黑即白，错一步就带偏整条推理。PROVE 允许它带着「七成把握」继续查，必要时补查，最后把所有线索连同把握程度一起算总账。实验印证了直觉：收益最大的正是最拿不准的题目，证据清楚时这套复杂机制几乎不占便宜。可靠的 AI 不只是把答案说得更自信，而是知道哪里没把握，并让它参与决策。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：一，把复杂问题拆成可核对的小问题，先问「图中有几个人」，再问「穿红衣服的是哪个」，便于定位看错的那步。二，主动追问依据与把握程度。三，遇到遮挡、反光、小物体或文字密集的图片，补充裁切图或高清原图再问一次。四，高风险用途（医疗影像、证件核验、事故判断）只把输出当辅助线索，务必人工复核。五，同一问题换种问法答案就变，往往说明系统在对模糊感知硬做决定，应视为不可靠信号。</p><h3>给开发者的建议</h3><p>给开发者的建议：一，别在感知输出端立即阈值化，把置信度作为概率事实留到推理层，并用确定性消融量化收益。二，先校准再进概率逻辑引擎，准备合成与真实图像校准集，分箱拟合、新分布复检。三，让协调器按问题与历史逐步取证，限定调用预算与轮次以控成本。四，显式检验条件独立性，对同物体属性、相邻目标等强相关证据去重或分组，避免置信度膨胀。五，提供受约束规则模板并校验语法，记录事实概率与推理路径，便于区分感知错、校准错还是规则错。六，用相同检测器、视觉语言模型与大模型做匹配组件对照。</p>
+  <p><a href="https://arxiv.org/abs/2612.45335v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
