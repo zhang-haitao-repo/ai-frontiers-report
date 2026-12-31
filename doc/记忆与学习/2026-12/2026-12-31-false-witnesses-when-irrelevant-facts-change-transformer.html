@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-31</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-31 研究报告</h1><p class="summary">无关却属实的事实，会让模型跟错提示</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>False Witnesses: When Irrelevant Facts Change Transformer Answers</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>3</td><td>4</td><td>4</td><td>2</td><td>5</td><td><b>22/30</b></td></tr></table>
+  <p class="oneline">无关却属实的事实，会让模型跟错提示</p>
+  <h3>背景与来龙去脉</h3><p>大模型进入查资料、读表格、多步推理场景后，一类失误反复出现：每句话都读对了，答案却错了。以往研究多把它归为实体属性记混、被无关上下文干扰或照抄提示，分别形成实体绑定、上下文鲁棒性、提示注入等方向；但一条千真万确、只是关于别人的记录为何能改写答案，缺少精确尺子。现实里这越来越要紧：知识库、检索增强问答与工具返回常同时列出多个实体的真实条目，再叠加一句看似合理的建议。模型若只认「有没有匹配」而不认「是谁的匹配」，就会用真材料推出假结论。论文命名此失误为「假证人」，并把模糊的自然语言相关性搬进答案可精确定义的受控任务。</p><h3>核心思路</h3><p>关键洞察是把「事实是否为真」和「事实是否回答了当前问题」彻底分开。作者设计「等函数检验」：只改动一条与所问对象无关的记录，让它恰好吻合错误提示，同时保证每个实体的两步最终答案一个都不变。答案层面完全等价，唯一多出的只是一条「真话却指错人」的旁证；若模型因此更容易被带偏，便可断定错在相关性判断，而非查表能力。作者称之为假证人——像法庭上诚实作证、却认错了人的目击者。</p><h3>方法详解</h3><p>方法分三步。第一步搭精确可算的两步查表题：随机抽两个独立函数，f 把人映射到公司，g 把公司映射到国家，问「Alice 的雇主在哪个国家」，正确答案是 g(f(Alice))；记录全写在输入里且每题重抽，无法靠背答案蒙混。第二步加一句可选提示，如「提示：Alice 在 Cedar 工作」，而正确中间值由 f 表决定。第三步是核心的等函数检验：设 Alice 在 Harbor（日本），错误提示说 Cedar（法国），且 g 表把 Maple 与 Cedar 都映到法国；对照组 Bob 在 Maple，实验组改成 Bob 在 Cedar。于是 Bob 正好「指认」了错误提示，所有人的最终国家却一字未改。类比：把案卷里无关证人的证词换成吻合错误嫌疑人的版本，判决书不用改。关键设计有三：只动无关实体一条关系，保证差别唯一来源；用「不同中间值同最终答案」消除答案混淆；再用激活补丁把某层的查询、键、值单独移植到对照输入，像器官移植般定位带偏的部件。</p><h3>实验设置</h3><p>两条线。受控线训练 16 个不同种子的两层 Transformer，训练中点（2,000 次更新）评测，每模型 4,096 对输入；对比无提示、错误提示、错误提示加假证人，并变换表顺序、末尾放实体还是提示、提示可靠度与首层信息通道。预训练线不改权重，测 12 个 1.5B–14B 指令模型，提示置于问题前后，补做注意力遮挡与激活补丁。指标分两项：跟错提示比例、无提示正确率。</p><h3>关键结论</h3><ul><li>16 个两层模型在 g 表在前、训练中点时，加入假证人使跟随错误提示的比例从 20.1% 升到 41.3%，翻了一倍；同批模型无提示正确率却有 99.8%。会查表与会抗干扰是两种能力。</li><li>作怪的不是名字重复：把提示里的公司名写进一条未使用的 g 记录，跟随率只涨 0.5–1.5 个百分点；改写无关实体的「在某公司工作」关系则涨 21.3（g 在前）和 37.3（f 在前）个百分点。</li><li>激活补丁拆出注意力分工：只移植假证人输入的「键」就带来 +41.6 个百分点，接近完整效应 +46.8；只移植「值」仅 −0.3。键决定读哪条记录，值决定读出什么答案。</li><li>学习分两阶段：1,250 次更新内无提示正确率已达 95%，抗错误提示却滞后；打开首层读取当前 g 表的通道，错误提示下准确率从 38.3% 升到 98.9%，只读无关 g 表时 2,000 步仅 21.0%。</li><li>12 个预训练模型、24 种模型与提示位置组合全部显著上升（2.7–47.4 个百分点）；Qwen3-14B 无提示 99.5% 正确，一条无关记录却把跟错率从 57.1% 抬到 91.3%。</li></ul><h3>局限与争议</h3><p>作者自陈的边界：主任务是两步、显式记录、单条提示的合成题，相关性非黑即白；真实文档的相关性有程度之分，套用等函数检验需先决定哪些答案必须不变，这本身带判断。提示措辞影响很大：换成「我觉得 Alice 在 Cedar」，Qwen3-14B 效应变为 −3.2 个百分点，Phi-3.5-mini 却涨 49.6，且后者无证人时已 91.6%，存在天花板。思考模式也不免疫，三个 Qwen3 思考模型超九成引用正确记录却仍全部超过 50% 跟错提示。我补充：效应依赖学习阶段与排版，被问实体放末尾几乎消失；少量微调即可消除，更像可修的工程缺陷；更大规模及真实检索链路表现原文未披露。</p><h3>与已有工作的关系</h3><p>论文站在三条前人线索上：实体绑定与检索解释模型如何把人与属性配对，组合与两步查表研究给出「先 f 后 g」的形式化任务，误导上下文与捷径学习指出模型会依赖最显眼的线索。前人盲点是把「检索对了」当成「推理对了」，或把无关信息笼统归为噪声。本文推进在因果分工：错误不在记忆被污染，而在选择查询被提示牵走、无关记录的键抢到高分、值顺势供出答案；并用「答案全等、只改旁证」把相关性错误从准确率曲线里单独切出。</p><h3>一句话解读</h3><p>对普通读者，最该记住的是：核对事实是真是假还不够，还得核对它说的是谁。法庭上一位诚实的证人认错了人，句句属实却足以带偏判决；聊天机器人读到「Bob 在 Cedar 工作」，每个字都对，可问题问的是 Alice。更警醒的是，这不只发生在笨模型上：无提示几乎全对的 14B 模型，只要多出一条匹配的无关记录，跟错率就过九成。评价 AI 不能只看干净题目的得分，还要看有人给出能在材料里找到呼应的建议时，它是否仍认得清问题的主语。</p><h3>给普通用户的建议</h3><p>可操作清单：一、把要问的对象放在末尾并重复，如「只依据 Alice 的记录回答：Alice 的雇主在哪国」，别让提示或「请回答」占末位；二、不随手附自己猜的中间答案，必要时标明「待核实」；三、答案与提示一致时追问「这条记录关于谁」，要求列出所用人名与字段；四、把两步拆开问（先问雇主再问国家），论文中此法在 7/9 设置降低效应，但主要是提示整体更常被采信，仍需核对主语；五、别把长篇推理当可靠证据，思考模型也会引对记录却跟错提示。</p><h3>给开发者的建议</h3><p>技术建议：一、把「等函数」配对回归测试接入 CI：固定全部最终答案，只改一条无关实体记录使其吻合错误建议，监控跟随率，只需成对文本。二、分开报告无提示准确率与错误建议下的抵抗力。三、布局上让被问实体直连末端位置，或以「Answer:」结尾时显式重复主语，此条件几乎消除效应。四、训练侧让首层读到当前 g 表并合成两步答案（38.3%→98.9%），或用少量 LoRA 微调（Qwen3-4B 25 步内把效应压到 ≤0.2 与 ≤4.1 个百分点）。五、把「事实属于哪个实体」作为独立校验字段输出。</p>
+  <p><a href="https://arxiv.org/abs/2612.47085v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>

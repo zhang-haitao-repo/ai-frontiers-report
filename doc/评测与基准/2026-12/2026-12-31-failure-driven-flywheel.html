@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2026-12-31</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2026-12-31 研究报告</h1><p class="summary">用失败清单逐层回溯，让仿真数据真正上真机</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Failure-Driven Flywheel</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>4</td><td>3</td><td>5</td><td><b>24/30</b></td></tr></table>
+  <p class="oneline">用失败清单逐层回溯，让仿真数据真正上真机</p>
+  <h3>背景与来龙去脉</h3><p>机器人学习流行用仿真造数据：写一段脚本化的标准动作专家，让它把物体摆好、插好、倒好，录下成功轨迹再教神经网络模仿。真机示范又贵又慢，本届比赛每个任务只给 60 条真机数据，这条路线很划算。但 RoboSynChallenge 2026 暴露了尴尬：脚本专家自己能完成的任务，学出来的策略却做不成；仿真里成功率很高的策略，搬到真机又掉链子。前人通常只补一处，比如随机化场景、给专家动作加噪声、在卡壳点附近补纠错，却没把这些失败当成同一条流水线的信号。现在重要是因为组委会把十个双手任务同时放在留出仿真和真机两轮公开评测，等于给「仿真经验能否迁移」做压力测试，而冠军队把失败拆成数据、训练、执行三层逐层回溯，给出了可照抄的排错顺序。</p><h3>核心思路</h3><p>核心洞察：别把失败当孤立的 bug 打补丁，而要当体检报告，顺着流水线往前找最早能根治的那一层。团队固定模型结构，每轮在目标环境跑当前策略，让大模型读失败日志归因到数据、训练或执行，只改最上游那一层，重造数据继续训练，再用同机器同种子的成对评测决定是否保留。同一循环既服务留出仿真也服务真机，既适配视觉-语言-动作模型也适配世界动作模型。</p><h3>方法详解</h3><p>第一步，数据层把考场变宽、把老师改成闭环。公开场景范围下策略平均成功 91.9%，范围放大 1.6 倍后只剩 46.7%，说明练题太窄。于是物体摆放范围 ×1.6、手臂初始姿态 ×2.0，加 300 种材质光照，顶视角相机抖动 ±4 厘米、±0.26 弧度。更关键是改「老师」：官方专家四个任务靠预计算轨迹盲执行，物体一挪就抓空；改成边测姿态边重规划后，插管从 42/200 升到 199/200，移液从约 84% 升到 46/48。
+第二步，故意犯错却把错误藏在损失外。插管时专家中位误差 0.8 毫米，策略约 7.1 毫米，示范里几乎没有「偏了怎么救」。团队让专家故意偏 3–13 毫米再靠实测纠正，同时把这段纠错动作从损失里掩码，只学纠偏前后的正确状态——像教练故意传歪球，只让学生练接球。
+第三步，分步靠近目标、部署加护栏。真机轮先用 GPT-6 Astra 与 Fable 5.2 把仿真对齐真机数据，再经约 1.6 万条对齐合成数据的十任务预训练、与真机数据共训、逐任务微调三阶段，配合状态丢弃；执行时平滑动作块，并用夹紧、挤压、卡顿等只看观测的规则兜底。</p><h3>实验设置</h3><p>仿真轮全用合成数据，共 31,256 条轨迹（官方专家 6 个任务、改写专家 4 个任务），含公开范围 22,576 条、加宽 8,238 条、失败种子补录 442 条。策略为逐任务全量微调的 π0.5，输入指令、三路 224×224 图像和 14 维关节状态，流匹配输出 50 步动作块，平均执行 28 步，Triton 融合核加速 1.87 倍。评测是官方两轮：十个双手任务在留出仿真与真机各测一轮，真机每任务仅 60 条示范；改动均做同机器同种子成对对比。</p><h3>关键结论</h3><ul><li>场景覆盖是硬伤：1.6 倍范围下，未加宽数据训练的策略平均成功率从 91.9% 掉到 46.7%；加宽后提交策略在七个任务上达 77.1%，说明泛化更依赖覆盖面而非模型花样或调参。</li><li>闭环专家救回盲执行：插管 42/200→199/200、移液约 84%→46/48、上样 51/196→154/160、交接 124/201→189/201；老师先可靠，示范才有价值。</li><li>精度错配靠主动纠错：插管专家中位偏移 0.8 毫米、策略约 7.1 毫米，相差近九倍；让专家故意偏 3–13 毫米再纠正并掩码纠错段，可补足恢复样本而不教它跑偏。</li><li>仿真与真机差别可小到一只摄像头：仅改腕部相机安装，items_handover 就从 20/20 跌到 1/20；官方仿真资产形状尺寸与真物不符，部分按钮甚至按不下去。</li><li>两轮官方评测均列第一：留出仿真得分 69.3、成功率 80.8%，真机决赛 200 次试验成功 156 次（78.0%）。但 77.1% 对 46.7% 含训练和数据多项改动，非纯加宽消融。</li></ul><h3>局限与争议</h3><p>论文设「局限」一节，但节选在此截断，自述内容原文未披露。从已披露信息可见边界：一是门槛高，基础训练用 2–8 张 A100、每轮续训约一个 epoch，诊断依赖 Claude Opus 5.5 及 GPT-6 Astra、Fable 5.2；二是图 1 说明 77.1% 对 46.7% 除加宽外还含训练和数据改动，不能当纯加宽的因果证据；三是夹紧、挤压、卡顿规则按任务观察手写，换物体未必有效；四是真机每任务仅 60 条示范、决赛 200 次试验，置信区间原文未披露。</p><h3>与已有工作的关系</h3><p>这篇站在域随机化合成示范（Tobin 等、Zhao 等）与真机数据共训（Maddukuri 等）的肩膀上，把「补数据」升级为「按失败归因决定补哪一层」。相比 DAgger 的状态重标、DART 的动作注噪以及 JUICER、IntervenGen、FailSafe 在瓶颈态附近合成纠错，新意是用策略实测误差对照任务容差定偏离幅度，并把接近精度与恢复能力分开评估。它把仿真对齐、分阶段训练与执行规则接入同一闭环，属系统级整合而非单点算法发明。</p><h3>一句话解读</h3><p>对普通读者，最值得带走的是「别只怪模型」的排错思路：当 AI 在真实世界翻车，先问练的数据够不够全、老师本身会不会做、训练有没有靠近真实场景、执行有没有安全护栏，从最上游能根治处动手，再用同样的考试反复验证。就像学开车，光刷模拟题不够，得先确保教练动作规范、各种路况都练到，上路再请陪练纠正。所谓泛化能力，很大一部分来自对失败的系统性盘点。</p><h3>给普通用户的建议</h3><p>给普通用户的清单：1）把任务拆成可核对的小步骤，失败时记下物体或状态偏了多少，别只记成败；2）建失败台账，按「数据没见过／老师做错了／精度不够／执行出岔子」分类，优先修最上游一类；3）每次只改一处，相同条件下前后各测一轮再决定保留；4）高精度任务先量出与示范者的误差差距，再练「偏了怎么救」；5）跨环境前先核对传感器安装、物体尺寸这类不起眼差别，常比算法更致命。</p><h3>给开发者的建议</h3><p>给开发者的清单：1）建同机器同种子的成对评测基线，每项改动可回滚；2）大模型归因时强制输出「哪一层、为何是这一层」并人工抽检，别把症状当病因；3）按实测退化点放大范围（摆放 ×1.6、初始姿态 ×2.0），别盲目全域随机化；4）专家先改闭环再扩数据，抓取交接处加姿态重测与重规划；5）注入偏离按策略误差与容差定幅度（3–13 毫米），掩码纠错段（H=50、h≤k≤H），分开评估接近与恢复；6）真机侧按「对齐仿真预训练→共训→逐任务微调」推进，配状态丢弃与执行平滑、硬规则；7）披露种子、失败集与置信区间。</p>
+  <p><a href="https://arxiv.org/abs/2612.46009v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
