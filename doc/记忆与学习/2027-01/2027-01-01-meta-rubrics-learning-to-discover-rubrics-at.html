@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2027-01-01</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2027-01-01 研究报告</h1><p class="summary">部署时先归纳评分量表，再靠它挑答案或练模型</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>Meta-Rubrics: Learning to Discover Rubrics at Deployment for Efficient Task Adaptation</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>3</td><td>4</td><td>3</td><td>4</td><td>5</td><td><b>23/30</b></td></tr></table>
+  <p class="oneline">部署时先归纳评分量表，再靠它挑答案或练模型</p>
+  <h3>背景与来龙去脉</h3><p>数学、代码任务的强化学习与推理时搜索进步很快，靠的是一个隐含前提：验证答案比写出答案容易，即验证—生成差距。但开放任务没有这个前提：模仿某位用户写书评，或从语料里挑出能提升法律考试表现的样本，都没有标准答案可核对，评判者得先弄清什么算好。以往部署期适应默认目标已定：上下文学习靠示范，进化搜索和自我批评靠环境反馈或模型评语；一旦反馈稀疏、没校准或指向错误方向，它们只是把错目标优化得更熟。如今模型常被投入目标含糊、无专用评测器的真实环境，而少量交互样本如今越来越容易拿到，先弄清该优化什么成了瓶颈。作者的类比很直观：新人到岗先翻几份被认可的作品摸清口味再动笔，而不是直接背范文。</p><h3>核心思路</h3><p>别急着改模型，先让模型学会定标准。Meta-Rubrics 把部署期适应改写成奖励发现：从少量交互归纳出自然语言评分量表，再由评判模型按量表给候选答案打分。关键招数是量表生成器与评判器用强化学习联合训练，让分数在未见过轨迹上复现真实（oracle）奖励的排序。这就为没有验证器的任务撑开验证—生成差距：打分比产出容易，同一份标准既能排序候选，也能驱动轻量策略优化。</p><h3>方法详解</h3><p>第一步，把新任务写成可快速换目标的逐词决策过程：状态是上下文（如要评论哪本书）加已生成文字，动作是下一个词，转移只管追加。可用支持集很小，含专家示范或带真实奖励标签的轨迹；在用户模拟里就是某用户写过的几条书评或带偏好分数的评论。
+第二步，生成量表并打分。生成器读完支持集写出条目，如「用第一人称、篇幅短、先吐槽再转折」；评判器据此给每条候选轨迹总分和逐条反馈。选自然语言而非从零拟合标量奖励网络，是借大模型语义先验：几条样本就能得到可读、可改、可迁移的标准，人也能审查。目录显示第 3.1 节比较奖励拟合目标，第 3.2 节做候选扩充促泛化，附录 D.1 讨论迭代构建量表做稠密打分，具体公式原文节选未披露。
+第三步，用分支轨迹元训练。取支持集，留出带 oracle 奖励的查询轨迹，从生成器与评判器分出多条 rollout，以「在留出轨迹上恢复真实排序」为对齐奖励联合优化。留出是关键：不是背下示范，而是练会猜标准。部署时两份用途：给候选回复排序做搜索，或按推断奖励做低秩适配等轻量更新。</p><h3>实验设置</h3><p>两个场景：一是 Human-LM 的 Amazon Reviews 用户模拟，每位用户即一个任务，凭少量历史评论模仿其文风与内容偏好；二是数据筛选，给定中期训练语料（如 Nemotron Cascade SFT）与固定微调预算，挑选样本微调 SmolLM2-135M，以降低指定下游基准（如 MMLU-SR 国际法子集）的负对数似然／困惑度。基线含上下文学习、进化搜索、量表微调与参数化奖励模型，oracle 为上界；评测看任务表现及推断分数与 oracle 的 Spearman 秩相关。样本量与完整数值表原文节选未披露。</p><h3>关键结论</h3><ul><li>数据筛选中，推断分数与真实 oracle 奖励的 Spearman 相关达 0.67，在全部对比基线中领先，说明自然语言量表能较好替代拿不到的事后评判器，充当低成本的质量代理。</li><li>评论生成中同一相关系数只有 0.42，但在扩充后的候选池上升至 0.63；可见候选池太窄时标准容易流于表面，覆盖面直接决定它能否分辨细微的风格好坏，也说明候选扩充不可省。</li><li>两项任务的最终表现都优于上下文学习、进化搜索、量表微调与参数化奖励模型等最高非 oracle 适应方案，但仍未触及 oracle 上界，自动标准尚不能完全替代真实评判。</li><li>核心机制是把「该优化什么」和「怎么优化」拆开：同一份量表既给候选回复排序，也为低秩适配等轻量强化学习供信号（第 4 节），省去每换一个任务就重训奖励模型的开销。</li><li>训练盯住留出轨迹的排序恢复而非支持集拟合，并用候选扩充与迭代稠密打分抑制过拟合（第 3.2 节、附录 D.1）；但 0.42 的相关也表明风格类偏好仍难稳定捕捉。</li></ul><h3>局限与争议</h3><p>第 7 节题为讨论、局限与未来工作，但具体自述局限原文节选未披露，以下为边界分析。其一，训练需留出轨迹的 oracle 奖励算对齐奖励，而部署时恰假设没有评测器；方法实际依赖训练期有更强教师或离线偏好标签，全盲场景未必成立。其二，评判器也是语言模型，逐条打分有延迟与成本，易受位置、长度偏置影响；附录 I 的量表打乱消融细节未披露，提示顺序敏感性需警惕。其三，0.42 的秩相关不高，量表可能只抓表层风格，策略还会钻评分空子。其四，仅两个文本任务，多模态与长程工具使用原文未披露。其五，节选未见代码与种子。</p><h3>与已有工作的关系</h3><p>这篇站在三条脉络交汇处：验证—生成差距与测试时计算（Song 等、Setlur 等、OpenAI）给出「验证更易则收益可放大」的前提，它指出开放任务里这道差距要主动造出；元学习与自然语言量表作奖励（Yu 等、Mu 等）提供把奖励写成语言的思路，它把写出量表练成元能力；上下文学习（Brown 等）与进化／批评搜索（Madaan 等、Lee 等）是它超越的部署期基线。前人把目标当常数，它把目标变为可推断对象。</p><h3>一句话解读</h3><p>对普通人，最有价值的不是某个模型，而是可迁移的习惯：接手陌生任务先弄清「按什么算好」，别急着抄范文或埋头改稿。像换新客户，先翻几份他点头的作品列张验收清单，再对照交活。Meta-Rubrics 的新意是让 AI 自动做这一步，且清单一用人话写成，随时能审阅删改。但也别神化：清单只来自几条样本和一个同样会犯错的评判模型，0.42 的相关正是提醒，口味仍可能看走眼，关键决定要留人工复核。</p><h3>给普通用户的建议</h3><p>操作清单：一，提需求时附 3 至 5 个满意样本并标出反面例子，胜过一句抽象形容词；二，先让 AI 把评分标准列成条目，确认后再产出内容；三，一次要多个候选，让它按清单逐条打分并写扣分点；四，结果跑偏时优先改错的那条标准，而非反复重述需求；五，合同、医疗、招聘等高风险场景只把量表当辅助，由人拍板；六，换一批样本复核标准，防止范文带来表面偏好偏差。</p><h3>给开发者的建议</h3><p>技术建议：一，联合优化生成器与评判器，对齐目标取留出轨迹排序一致性（成对比较或 Spearman），别只拟合支持集；二，支持集含示范与 oracle 打分轨迹；三，扩大候选池做候选扩充（第 3.2 节），0.42 到 0.63 说明收益明显；四，按预算在量表排序与低秩适配等轻量 RL 间切换；五，做条目打乱与长度扰动测试（附录 I）监控评判偏置；六，线上记录量表与人工反馈落差并校准。节选未公开代码与超参。</p>
+  <p><a href="https://arxiv.org/abs/2612.49083v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
