@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Frontiers Report · 2027-01-02</title>
+<style>
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#4f46e5;--accent2:#06b6d4;--soft:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75}
+.wrap{max-width:860px;margin:0 auto;padding:40px 24px 64px}
+header{border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:32px}
+.kicker{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+h1{font-size:30px;margin:8px 0 12px;letter-spacing:-.5px}
+.summary{color:var(--muted);font-size:15px}
+article{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:22px;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.num{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1px}
+h2{font-size:20px;margin:6px 0 14px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:14px 0}
+th,td{border:1px solid var(--border);padding:6px 8px;text-align:center}
+th{background:var(--soft);color:var(--accent)}
+.oneline{font-size:15px;color:var(--accent);font-weight:600}
+h3{font-size:13px;color:var(--accent);letter-spacing:1px;margin:22px 0 8px;text-transform:uppercase}
+p,li{font-size:14px;color:#334155}
+a{color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:40px}
+@media print{body{background:#fff}article{box-shadow:none;break-inside:avoid}}
+</style></head><body><div class="wrap">
+<header><div class="kicker">AI FRONTIERS REPORT</div><h1>2027-01-02 研究报告</h1><p class="summary">高分不等于可靠：逻辑推理要看行为一致性</p></header>
+
+<article>
+  <div class="num">PAPER 01</div>
+  <h2>More Than Meets the Eye: Measuring Logical Reasoning Beyond a Single Accuracy</h2>
+  <table><tr><th>重要性</th><th>实用性</th><th>可读性</th><th>可复现性</th><th>影响力</th><th>时效性</th><th>总分</th></tr><tr><td>4</td><td>4</td><td>4</td><td>4</td><td>2</td><td>5</td><td><b>23/30</b></td></tr></table>
+  <p class="oneline">高分不等于可靠：逻辑推理要看行为一致性</p>
+  <h3>背景与来龙去脉</h3><p>大模型在逻辑与考试基准上的分数不断逼近天花板，「准确率高」几乎被默认等于「逻辑推理强」。但正确答案可能来自词汇重合、背过的解题模板或简单token偏好，并非真从前提推出结论——像学生背下题库，换个措辞就露馅。已有研究发现，改个符号名、添无关信息或重排前提，模型表现就会下滑。但这些工作大多只测一种表面改写、只报整体跌幅，既没同时检验「逻辑变了要跟着变」，也没逐题比较反复运行是否一致。当模型进入合同审阅、代码审查等高风险场景，一个总分已无法回答：它到底在推理，还是在猜答案？</p><h3>核心思路</h3><p>作者把「会不会逻辑」改造成一份可检验的行为体检表：同一道命题逻辑题用四种等价写法呈现，再施加两类干预——改逻辑与不改逻辑；该变时变、不该变时不变、隔次重跑仍不改口，才算真抓住了逻辑关系。类比面试：不只考一次笔试，而是换问法、改条款、隔天再问，看对方是否真懂规则。</p><h3>方法详解</h3><p>第一步，造可验证的题。任务统一为「给定前提，结论是否必然成立」。按推理规则拼出带证明链的题目，控制证明深度 1 至 5 步、干扰前提 0/2/4 条，再配对造反例：flip 改结论、drop 抽掉关键前提。每题经 SymPy 与穷举真值表双重核对，并排除矛盾前提——矛盾前提能推出任何结论，标签会失效。
+第二步，建表示集。同一题写成四种等价形式：Natural 用日常语言（「若 Alice 准备好则 Bob 冷静」），Stripped 抽成 P→Q 纯符号，Code 给出带可执行 premises()/claim() 的布尔求解框架，Cosmetic-Code 只把公式存进字典、不给执行器。共 4200 道底层题、16800 条评测；ALL-4 看四种是否全对，RepDis 看四种答案是否打架。关键设计是分两层剥离线索：先去词义，再去执行外壳。
+第三步，建干预集并逐题重跑。在纯符号形式上做 7 种操作：改逻辑的否定结论、删关键前提、翻转单个文字极性、互换「且」「或」；不改逻辑的添无关前提、打乱顺序、一致重命名。共 2365 条（765 改逻辑、1200 不改）。Sens_I、Spec_I 只在原题答对样本上算，J_I=Sens_I+Spec_I−1，类似体检的敏感度与特异度合成；另取 8 个配置跑 3 遍逐题比对。</p><h3>实验设置</h3><p>评测覆盖 74 个配置，含商业 API 模型与开源权重模型，本地模型在 H100 上以 BF16/FP8 运行。固定解析器把回答归为「蕴含」「不蕴含」「无法解析」，无法解析按错计。表示集 4200 题×4、干预集 2365 条，8 个配置做 3 轮重复评测。论文不设外部模型基线，而是 74 个配置横向对比，并在表 1 与前人鲁棒性协议对照；附录还列出分布偏移、外部基准、推理配置与令牌预算等扩展实验，节选未披露其数值。</p><h3>关键结论</h3><ul><li>高准确率不等于跨表示可靠：Qwen3-30B-A3B Thinking 总体 91.01%，四种写法全对仅 68.69%，表示间分歧 31.31%；Llama-3.1-8B-Instruct 与 Gemma-4-31B-IT 总体 58.36% 对 57.45% 近乎持平，ALL-4 却是 14.21% 对 49.88%。</li><li>代码形式是共性短板：74 个配置中 49 个在 Code 上低于 Natural，平均降 5.87%，33 个以 Code 为最弱；去掉可执行框架、只留字典的 Cosmetic-Code 平均仅回升 0.65%，说明难点不止在「代码能不能跑」。</li><li>干预测试暴露「该变不变」：DeepSeek-R1-0528 基础准确率 83.01%，改逻辑敏感度 Sens_I 仅 53.49%、不改逻辑特异度 91.57%，J_I 为 0.45；Gemma-4-31B-IT 的 Sens_I 只有 8.61%、Spec_I 高达 97.35%，逾九成题判「蕴含」。</li><li>总分稳定掩盖逐题摇摆：8 个配置各完整跑 3 遍，总体准确率标准差仅 0.01%–0.34%，逐题分歧却达 0.93%–22.89%；分数几乎没动，出错的具体题目可能已换了一轮。</li><li>错误与题目结构绑定：非蕴含负例中，51/74 个配置在「抽走关键前提」的 Drop 上比「改结论」的 Flip 差，平均差 2.93%，自然语言下达 5.25%；证明深度从 2 增至 4 时，67/74 个配置准确率下降，30 个低于 95% 者全部下滑。</li></ul><h3>局限与争议</h3><p>范围有限：只测命题逻辑的是非蕴含，变量为抽象原子，不涉及量词、真实文本歧义与常识。口径有代价：Sens_I、Spec_I 仅在原题答对样本上计算，测「会不会随逻辑调整」，绕开本就不会做的题；无法解析统一判错，混淆格式与推理失误。干预只在 Stripped 形式上做，其他表示的因果响应未检验；重复运行仅 8 个配置×3 遍。作者自陈的局限、随机种子、采样温度与代码数据开放情况，节选均原文未披露。头部模型 ALL-4 已近满分，区分度有限。</p><h3>与已有工作的关系</h3><p>论文站在两条线索交汇处：一是形式化与考试类逻辑基准（Clark 等 2020；Han 等 2024），答案可核验但主要看总分；二是鲁棒性研究，Sanyal 等（2022）做等价改写、Stolfo 等（2023）改文本与操作数、Chen 等（2024）重排前提。表 1 指出，前人每题仅 1 种表面形式，未同时覆盖两类干预、未按原题答对评分、未逐题比较重复运行。ReliLogic 将其拼成统一协议，并借 Youden J 指数概括「该变则变、不该变不变」。</p><h3>一句话解读</h3><p>对普通读者，这篇论文的提醒是：别把「答对几道题」当成判断 AI 是否可靠的唯一依据。就像体检不能只看一次总分，还要看换仪器、隔几天结果是否一致；真正懂逻辑的系统，换说法不掉链子、改关键条件敢改口、反复追问不摇摆。能考高分却经不起改一个字的模型，用在合同、医疗、代码等高风险场景反而更危险。它给出的是一张「可靠性体检表」，而非又一张排行榜。</p><h3>给普通用户的建议</h3><p>拿到 AI 的逻辑结论后按清单自检：一、换措辞重问同一题，看是否改口；二、改动一个关键条件（「且」换「或」、删一条前提、否定结论），看是否跟着更新；三、添无关信息或重排条目，看是否被带偏；四、隔一段时间、换会话再问，记录逐题一致性而非只看印象；五、要求给出推理步骤，逐条核对是否真由前提推出；六、涉及金额、健康或法律责任时只当草稿，用规则表或人工复核，并记下它最容易固执的题型。</p><h3>给开发者的建议</h3><p>落地建议：一、把表示等价与干预一致性纳入选型和回归测试，除 accuracy 外固定输出 ALL-4、RepDis、Sens_I、Spec_I、J_I 与逐题分歧率；二、干预指标沿用「原题答对」条件口径，并列报告原始准确率以免误读；三、用 SymPy 加真值表双重验签、剔除矛盾前提，配对 flip/drop 负例；四、把 Code/Cosmetic-Code 设为独立回归切片；五、UNPARSED 单列统计，固定采样与解析规则；六、多次运行看逐题分歧，按证明深度分层报错率。</p>
+  <p><a href="https://arxiv.org/abs/2612.50908v1" target="_blank">阅读原文 ↗</a></p>
+</article>
+<footer>AI Frontiers Report · 自动生成的中文深度解析 · 6 维评分</footer>
+</div></body></html>
